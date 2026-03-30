@@ -1,0 +1,1 @@
+// ResultsChart.tsx - Placeholder

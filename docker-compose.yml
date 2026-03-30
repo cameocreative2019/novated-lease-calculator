@@ -1,0 +1,7 @@
+services:
+  novated-lease-calculator:
+    container_name: novated-lease-calculator
+    build: .
+    restart: always
+    ports:
+      - "127.0.0.1:3003:80"

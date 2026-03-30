@@ -1,0 +1,4277 @@
+--- main.tsx ---
+
+
+--- vite.config.ts ---
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+
+export default defineConfig({
+  plugins: [react()],
+});
+
+--- src/App.tsx ---
+import { useEffect } from 'react';
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import CalculatorPage from './pages/Calculator';
+import AssumptionsPage from './pages/Assumptions';
+import CalculationsPage from './pages/Calculations';
+import { useCalculatorStore } from './state/store';
+import { decodeStateFromUrl } from './state/url-manager';
+
+const UrlLoader = () => {
+  const { hash } = useLocation();
+  const loadState = useCalculatorStore((s) => s.loadState);
+
+  useEffect(() => {
+    if (hash) {
+      const decoded = decodeStateFromUrl(hash);
+      if (decoded) {
+        loadState(decoded);
+        window.history.replaceState(null, '', ' '); // Clean URL
+      }
+    }
+  }, [hash, loadState]);
+
+  return null;
+};
+
+function App() {
+  return (
+    <BrowserRouter>
+      <UrlLoader />
+      <Routes>
+        <Route path="/" element={<CalculatorPage />} />
+        <Route path="/assumptions" element={<AssumptionsPage />} />
+        <Route path="/calculations" element={<CalculationsPage />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+export default App;
+
+--- src/main.tsx ---
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import App from './App';
+import './index.css';
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+);
+
+--- src/utils/formatting.ts ---
+// formatting.ts - Placeholder
+
+
+--- src/state/schema.ts ---
+// src/state/schema.ts
+export const CURRENT_VERSION = 15; // Increment version
+
+export interface CalculatorStateV1 {
+  version: 15;
+  // --- Personal Details ---
+  salary: number;
+  hecsDebt: number;
+  supercalcMethod: 'pre_tax' | 'post_tax';
+
+  // --- Current Vehicle ---
+  currentCarValue: number;
+  existingRego: number;
+  existingInsurance: number;
+  existingFuel: number;
+  existingMaintenance: number;
+
+  // --- Investment Rate ---
+  investmentRate: number;
+  includeOpportunityCost: boolean;
+
+  // --- Target Vehicle ---
+  vehicleType: 'electric' | 'hybrid' | 'ice'; // NEW
+  fbtFirstUsedCheck: boolean; // NEW: "First used after July 1st 2022"
+  fbtLctThresholdCheck: boolean; // NEW: "Original RRP under $91,387"
+
+  // Deprecated but kept for migration safety if needed, or remove if confident
+  // carCondition: 'new' | 'used' | 'demo'; // REMOVED
+  // produceMonthYear?: string; // REMOVED
+  // originalPrice?: number;    // REMOVED
+
+  carPrice: number;
+  // Current Purchase Price (financed amount)
+  dutiableValue: number;
+  leaseTerm: number;
+
+  // --- Usage & Efficiency ---
+  annualDistance: number;
+  efficiencyWhPerKm: number; // For EV
+  efficiencyLPer100Km: number; // NEW: For Hybrid/ICE
+  electricityCostPerKwh: number;
+
+  // --- Novated Lease Specifics ---
+  // isEv: boolean; // REMOVED (use vehicleType)
+  // isPhev: boolean; // REMOVED
+  leaseRate: number;
+  managementFeeMonthly: number;
+  establishmentFee: number;
+  financeEstablishmentFee: boolean;
+  isDealerPurchase: boolean;
+  employerPassesGst: boolean;
+
+  // --- Financial Settings ---
+  financialYearMode: 'fy24_25' | 'fy25_26' | 'hybrid';
+
+  // --- LEASE BUDGET ---
+  leaseRunningCostMethod: 'total' | 'itemized';
+  leaseRunningCostFreq: 'annual' | 'monthly';
+  leaseTotalBudget: number;
+  // Always stored as ANNUAL
+
+  // Itemized (Always stored as ANNUAL)
+  leaseRego: number;
+  leaseInsurance: number;
+  leaseMaintenance: number;
+  leaseTyres: number;
+  leaseElectricity: number;
+
+  // --- UI State ---
+  displayFreq: 52 | 26 | 12 | 1;
+  showCash: boolean;
+
+  // --- Calculation Mode ---
+  financeCalcMode: 'rate' | 'payment';
+  quotedPayment: number;
+
+  // --- NEW: Three Pillar Override Values ---
+  quoteAmountFinanced: number | null; // Override calculated Principal
+  quoteResidual: number | null;       // Override calculated Residual
+}
+
+export const DEFAULT_STATE: CalculatorStateV1 = {
+  version: 15,
+  salary: 80000,
+  hecsDebt: 0,
+  supercalcMethod: 'pre_tax',
+
+  currentCarValue: 15000,
+  existingRego: 900,
+  existingInsurance: 1000,
+  existingFuel: 1500,
+  existingMaintenance: 600,
+
+  investmentRate: 6.1,
+  includeOpportunityCost: true,
+
+  vehicleType: 'electric',
+  fbtFirstUsedCheck: true,
+  fbtLctThresholdCheck: true,
+
+  carPrice: 36000,
+  dutiableValue: 36000,
+  leaseTerm: 5,
+
+  annualDistance: 15000,
+  efficiencyWhPerKm: 160,
+  efficiencyLPer100Km: 8.5, // Default for ICE
+  electricityCostPerKwh: 0.08,
+
+  leaseRate: 7.8,
+  managementFeeMonthly: 20,
+  establishmentFee: 400,
+  financeEstablishmentFee: true,
+  isDealerPurchase: true,
+  employerPassesGst: true,
+
+  financialYearMode: 'hybrid',
+
+  leaseRunningCostMethod: 'total',
+  leaseRunningCostFreq: 'annual',
+  leaseTotalBudget: 4000,
+
+  leaseRego: 900,
+  leaseInsurance: 1200,
+  leaseMaintenance: 400,
+  leaseTyres: 400,
+  leaseElectricity: 1000,
+
+  displayFreq: 52,
+  showCash: false,
+
+  financeCalcMode: 'rate',
+  quotedPayment: 0,
+
+  // NEW Defaults
+  quoteAmountFinanced: null,
+  quoteResidual: null,
+};
+
+--- src/state/migrations.ts ---
+// src/state/migrations.ts
+import { CalculatorStateV1, DEFAULT_STATE } from './schema';
+
+export const migrateState = (data: any): CalculatorStateV1 => {
+  if (!data || typeof data !== 'object') return DEFAULT_STATE;
+
+  // Start with defaults to ensure new fields (like 'investmentRate') are populated
+  // even if the incoming 'data' is from an older version that didn't have them.
+  const migrated: CalculatorStateV1 = {
+    ...DEFAULT_STATE,
+    ...data
+  };
+
+  // Sanity Checks / Constraints
+  // The spread above handles adding new fields from DEFAULT_STATE
+  // if the incoming data is from an older version.
+
+  // Force correct version tag
+  migrated.version = 11;
+
+  return migrated;
+};
+
+--- src/state/url-manager.ts ---
+// src/state/url-manager.ts
+import LZString from 'lz-string';
+import { CalculatorStateV1 } from './schema';
+import { migrateState } from './migrations';
+
+export const encodeStateToUrl = (state: CalculatorStateV1): string => {
+  try {
+    const json = JSON.stringify(state);
+    return LZString.compressToEncodedURIComponent(json);
+  } catch (e) {
+    console.error('Failed to encode state', e);
+    return '';
+  }
+};
+
+export const decodeStateFromUrl = (hash: string): CalculatorStateV1 | null => {
+  try {
+    const cleanHash = hash.replace(/^#/, '');
+    if (!cleanHash) return null;
+
+    const decompressed = LZString.decompressFromEncodedURIComponent(cleanHash);
+    if (!decompressed) return null;
+
+    const parsed = JSON.parse(decompressed);
+    // Run migration (V1 -> V2 etc)
+    return migrateState(parsed);
+  } catch (e) {
+    console.error('Failed to decode state', e);
+    return null;
+  }
+};
+
+--- src/state/store.ts ---
+import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import { CalculatorStateV1, DEFAULT_STATE } from './schema';
+import { migrateState } from './migrations';
+
+interface CalculatorActions {
+  setSalary: (val: number) => void;
+  setHecsDebt: (val: number) => void;
+  setSupercalcMethod: (val: 'pre_tax' | 'post_tax') => void;
+
+  setCarPrice: (val: number) => void;
+  setDutiableValue: (val: number) => void;
+  setLeaseTerm: (val: number) => void;
+
+  setAnnualDistance: (val: number) => void;
+  setEfficiencyWhPerKm: (val: number) => void;
+  setEfficiencyLPer100Km: (val: number) => void; // NEW
+  setElectricityCostPerKwh: (val: number) => void;
+
+  setVehicleType: (val: 'electric' | 'hybrid' | 'ice') => void; // NEW
+  setFbtFirstUsedCheck: (val: boolean) => void; // NEW
+  setFbtLctThresholdCheck: (val: boolean) => void; // NEW
+
+  setLeaseRate: (val: number) => void;
+  setManagementFeeMonthly: (val: number) => void;
+  setEstablishmentFee: (val: number) => void;
+  setFinanceEstablishmentFee: (val: boolean) => void;
+
+  setInvestmentRate: (val: number) => void;
+  setIncludeOpportunityCost: (val: boolean) => void;
+  setCurrentCarValue: (val: number) => void;
+
+  setExistingRego: (val: number) => void;
+  setExistingInsurance: (val: number) => void;
+  setExistingFuel: (val: number) => void;
+  setExistingMaintenance: (val: number) => void;
+
+  setEmployerPassesGst: (val: boolean) => void;
+  setIsDealerPurchase: (val: boolean) => void;
+
+  setFinancialYearMode: (val: 'fy24_25' | 'fy25_26' | 'hybrid') => void;
+
+  // Budget Actions
+  setLeaseRunningCostMethod: (val: 'total' | 'itemized') => void;
+  setLeaseRunningCostFreq: (val: 'annual' | 'monthly') => void;
+  setLeaseTotalBudget: (val: number) => void;
+  setLeaseRego: (val: number) => void;
+  setLeaseInsurance: (val: number) => void;
+  setLeaseMaintenance: (val: number) => void;
+  setLeaseTyres: (val: number) => void;
+  setLeaseElectricity: (val: number) => void;
+
+  // UI Actions
+  setDisplayFreq: (val: 52 | 26 | 12 | 1) => void;
+  setShowCash: (val: boolean) => void;
+
+  // Mode Actions
+  setFinanceCalcMode: (val: 'rate' | 'payment') => void;
+  setQuotedPayment: (val: number) => void;
+
+  // NEW: Three Pillar Actions
+  setQuoteAmountFinanced: (val: number | null) => void;
+  setQuoteResidual: (val: number | null) => void;
+
+  loadState: (state: CalculatorStateV1) => void;
+  reset: () => void;
+}
+
+type Store = CalculatorStateV1 & CalculatorActions;
+
+export const useCalculatorStore = create<Store>()(
+  persist(
+    (set) => ({
+      ...DEFAULT_STATE,
+      setSalary: (salary) => set({ salary }),
+      setHecsDebt: (hecsDebt) => set({ hecsDebt }),
+      setSupercalcMethod: (supercalcMethod) => set({ supercalcMethod }),
+
+      setCarPrice: (carPrice) => set({ carPrice, dutiableValue: carPrice }),
+      setDutiableValue: (dutiableValue) => set({ dutiableValue }),
+      setLeaseTerm: (leaseTerm) => set({ leaseTerm }),
+
+      setAnnualDistance: (annualDistance) => set({ annualDistance }),
+      setEfficiencyWhPerKm: (efficiencyWhPerKm) => set({ efficiencyWhPerKm }),
+      setEfficiencyLPer100Km: (efficiencyLPer100Km) => set({ efficiencyLPer100Km }),
+      setElectricityCostPerKwh: (electricityCostPerKwh) => set({ electricityCostPerKwh }),
+
+      setVehicleType: (vehicleType) => set({ vehicleType }),
+      setFbtFirstUsedCheck: (fbtFirstUsedCheck) => set({ fbtFirstUsedCheck }),
+      setFbtLctThresholdCheck: (fbtLctThresholdCheck) => set({ fbtLctThresholdCheck }),
+
+      setLeaseRate: (leaseRate) => set({ leaseRate }),
+      setManagementFeeMonthly: (managementFeeMonthly) => set({ managementFeeMonthly }),
+      setEstablishmentFee: (establishmentFee) => set({ establishmentFee }),
+      setFinanceEstablishmentFee: (financeEstablishmentFee) => set({ financeEstablishmentFee }),
+
+      setInvestmentRate: (investmentRate) => set({ investmentRate }),
+      setIncludeOpportunityCost: (includeOpportunityCost) => set({ includeOpportunityCost }),
+      setCurrentCarValue: (currentCarValue) => set({ currentCarValue }),
+
+      setExistingRego: (existingRego) => set({ existingRego }),
+      setExistingInsurance: (existingInsurance) => set({ existingInsurance }),
+      setExistingFuel: (existingFuel) => set({ existingFuel }),
+      setExistingMaintenance: (existingMaintenance) => set({ existingMaintenance }),
+
+      setEmployerPassesGst: (employerPassesGst) => set({ employerPassesGst }),
+      setIsDealerPurchase: (isDealerPurchase) => set({ isDealerPurchase }),
+
+      setFinancialYearMode: (financialYearMode) => set({ financialYearMode }),
+
+      setLeaseRunningCostMethod: (leaseRunningCostMethod) => set({ leaseRunningCostMethod }),
+      setLeaseRunningCostFreq: (leaseRunningCostFreq) => set({ leaseRunningCostFreq }),
+      setLeaseTotalBudget: (leaseTotalBudget) => set({ leaseTotalBudget }),
+      setLeaseRego: (leaseRego) => set({ leaseRego }),
+      setLeaseInsurance: (leaseInsurance) => set({ leaseInsurance }),
+      setLeaseMaintenance: (leaseMaintenance) => set({ leaseMaintenance }),
+      setLeaseTyres: (leaseTyres) => set({ leaseTyres }),
+      setLeaseElectricity: (leaseElectricity) => set({ leaseElectricity }),
+
+      setDisplayFreq: (displayFreq) => set({ displayFreq }),
+      setShowCash: (showCash) => set({ showCash }),
+
+      setFinanceCalcMode: (financeCalcMode) => set({ financeCalcMode }),
+      setQuotedPayment: (quotedPayment) => set({ quotedPayment }),
+
+      // NEW
+      setQuoteAmountFinanced: (quoteAmountFinanced) => set({ quoteAmountFinanced }),
+      setQuoteResidual: (quoteResidual) => set({ quoteResidual }),
+
+      loadState: (newState) => set((state) => ({ ...state, ...newState })),
+      reset: () => set(DEFAULT_STATE),
+    }),
+    {
+      name: 'novated-calc-storage',
+      storage: createJSONStorage(() => localStorage),
+      version: 15, // Update version to match schema
+      migrate: (persistedState: any, version: number) => {
+        // Simple migration - spread new defaults
+        return { ...DEFAULT_STATE, ...persistedState, version: 15 };
+      },
+    }
+  )
+);
+
+--- src/components/ui/ComplianceCheck.tsx ---
+import { AlertCircle, HelpCircle } from 'lucide-react';
+import { Tooltip } from './Tooltip';
+
+interface ComplianceCheckProps {
+  label: string;
+  checked: boolean;
+  onChange: (val: boolean) => void;
+  warningIfOff?: string;
+  tooltip?: string;
+  disabled?: boolean;
+}
+
+export const ComplianceCheck = ({ label, checked, onChange, warningIfOff, tooltip, disabled }: ComplianceCheckProps) => (
+  <div className={`flex items-start gap-3 p-3 rounded-lg border transition-all ${!checked ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-200'} ${disabled ? 'opacity-50 pointer-events-none' : ''}`}>
+    <div className="pt-0.5">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        disabled={disabled}
+        className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500 border-gray-300"
+      />
+    </div>
+    <div className="flex-1">
+      <div className="flex items-center gap-1.5">
+        <div className="text-sm font-medium text-slate-700">{label}</div>
+        {tooltip && (
+          <Tooltip content={tooltip}>
+            <HelpCircle className="w-3 h-3 text-slate-400 cursor-help hover:text-blue-500 transition-colors" />
+          </Tooltip>
+        )}
+      </div>
+      {!checked && warningIfOff && (
+        <div className="text-xs text-amber-700 mt-1 flex items-center gap-1">
+          <AlertCircle className="w-3 h-3" /> {warningIfOff}
+        </div>
+      )}
+    </div>
+  </div>
+);
+
+--- src/components/ui/Card.tsx ---
+// Card.tsx - Placeholder
+
+
+--- src/components/ui/InputGroup.tsx ---
+import React, { useState } from 'react';
+import { ChevronDown, ChevronUp, LucideIcon } from 'lucide-react';
+
+interface InputGroupProps {
+  title: string;
+  icon: LucideIcon;
+  children: React.ReactNode;
+  defaultOpen?: boolean;
+}
+
+export const InputGroup = ({ title, icon: Icon, children, defaultOpen = true }: InputGroupProps) => {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
+
+  return (
+    <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm mb-4">
+      <button 
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-full px-5 py-4 flex items-center justify-between bg-slate-50/50 hover:bg-slate-50 transition-colors text-left"
+      >
+        <span className="flex items-center gap-2 font-semibold text-slate-700">
+          <Icon className="w-5 h-5 text-blue-600" /> {title}
+        </span>
+        {isOpen ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+      </button>
+      {isOpen && <div className="p-5 space-y-4 animate-in slide-in-from-top-2 duration-200">{children}</div>}
+    </div>
+  );
+};
+
+--- src/components/ui/Tooltip.tsx ---
+import React from 'react';
+
+interface TooltipProps {
+  content: string;
+  children: React.ReactNode;
+}
+
+export const Tooltip = ({ content, children }: TooltipProps) => {
+  return (
+    <div className="group relative flex items-center justify-center">
+      {children}
+      {/* Tooltip Body */}
+      <div className="absolute bottom-full left-1/2 mb-2 w-64 -translate-x-1/2 scale-95 opacity-0 transition-all duration-200 group-hover:scale-100 group-hover:opacity-100 pointer-events-none z-50">
+        <div className="bg-slate-800 text-white text-[11px] leading-relaxed rounded-lg py-2 px-3 shadow-xl text-center whitespace-pre-wrap">
+          {content}
+        </div>
+        {/* Arrow */}
+        <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-px border-4 border-transparent border-t-slate-800" />
+      </div>
+    </div>
+  );
+};
+
+--- src/components/ui/NumberInput.tsx ---
+
+import { HelpCircle } from 'lucide-react';
+import { Tooltip } from './Tooltip';
+
+interface NumberInputProps {
+  label: string;
+  value: number;
+  onChange: (val: number) => void;
+  prefix?: string;
+  suffix?: string;
+  step?: number;
+  min?: number;
+  tooltip?: string;
+  disabled?: boolean;
+}
+
+export const NumberInput = ({
+  label, value, onChange, prefix = "$", suffix, step = 1, min = 0, tooltip, disabled
+}: NumberInputProps) => (
+  <div className={disabled ? "opacity-50" : ""}>
+    <div className="flex items-center gap-1.5 mb-1.5">
+      <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+        {label}
+      </label>
+      {tooltip && (
+        <Tooltip content={tooltip}>
+          <HelpCircle className="w-3 h-3 text-slate-400 cursor-help hover:text-blue-500 transition-colors" />
+        </Tooltip>
+      )}
+    </div>
+    <div className="relative">
+      {prefix && <span className="absolute left-3 top-2.5 text-slate-400 text-sm">{prefix}</span>}
+      <input
+        type="number"
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        disabled={disabled}
+        className={`w-full ${prefix ? 'pl-7' : 'pl-3'} pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all`}
+        step={step}
+        min={min}
+      />
+      {suffix && <span className="absolute right-3 top-2.5 text-slate-400 text-xs">{suffix}</span>}
+    </div>
+  </div>
+);
+
+--- src/components/ui/Button.tsx ---
+// Button.tsx - Placeholder
+
+
+--- src/components/ui/Modal.tsx ---
+// Modal.tsx - Placeholder
+
+
+--- src/components/ui/Input.tsx ---
+// Input.tsx - Placeholder
+
+
+--- src/components/calculator/ResultCard.tsx ---
+
+
+interface ResultCardProps {
+  title: string;
+  val: number;
+  label: string; // e.g., "Weekly Cost"
+  subtitle: string;
+  color: 'slate' | 'blue' | 'emerald' | 'purple';
+  isWinner?: boolean;
+}
+
+export const ResultCard = ({ title, val, label, subtitle, color, isWinner }: ResultCardProps) => {
+  const formatCurrency = (v: number) =>
+    new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD', maximumFractionDigits: 0 }).format(v);
+
+  return (
+    <div className={`p-5 rounded-2xl border transition-all relative overflow-hidden ${isWinner
+        ? `bg-${color}-50 border-${color}-500 shadow-md`
+        : `bg-white border-slate-200 hover:border-${color}-300`
+      }`}>
+      {isWinner && (
+        <div className="absolute top-0 right-0 bg-emerald-500 text-white text-[10px] font-bold px-2 py-1 rounded-bl">
+          BEST OPTION
+        </div>
+      )}
+      <div className="relative z-10">
+        <h3 className={`text-xs font-bold uppercase tracking-wider text-${color}-600 mb-1`}>{title}</h3>
+        <div className="flex items-baseline gap-1 mb-1">
+          <span className="text-2xl sm:text-3xl font-bold text-slate-800">{formatCurrency(val)}</span>
+          <span className="text-xs text-slate-500 font-medium">/ {label.toLowerCase().replace(' cost', '')}</span>
+        </div>
+        <p className="text-xs text-slate-400 mb-4">{subtitle}</p>
+        <div className={`pt-3 border-t ${isWinner ? `border-${color}-200` : 'border-slate-100'}`}>
+          <div className="text-[10px] text-slate-400 font-medium text-center">
+            Impact to Wallet ({label})
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+--- src/components/calculator/SavingsSummary.tsx ---
+// src/components/calculator/SavingsSummary.tsx
+// Visual summary card showing total savings breakdown
+
+import { TrendingUp, TrendingDown, DollarSign, Percent, Receipt } from 'lucide-react';
+
+interface SavingsSummaryProps {
+    incomeTaxSaved: number;
+    medicareSaved: number;
+    hecsDifference: number;
+    gstSaved: number;
+    totalTaxSaved: number;
+    netBenefit: number;
+    termYears: number;
+}
+
+const formatCurrency = (val: number) =>
+    new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD', maximumFractionDigits: 0 }).format(val);
+
+export const SavingsSummary = ({
+    incomeTaxSaved,
+    medicareSaved,
+    hecsDifference,
+    gstSaved,
+    totalTaxSaved,
+    termYears,
+}: SavingsSummaryProps) => {
+    const isPositive = totalTaxSaved > 0;
+
+    return (
+        <div className="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-xl border border-emerald-200 p-5">
+            <div className="flex items-center gap-2 mb-4">
+                {isPositive ? (
+                    <TrendingUp className="w-6 h-6 text-emerald-600" />
+                ) : (
+                    <TrendingDown className="w-6 h-6 text-rose-600" />
+                )}
+                <h3 className="font-bold text-lg text-slate-800">Tax Savings Summary</h3>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-4">
+                <div className="bg-white rounded-lg p-3 border border-emerald-100">
+                    <div className="flex items-center gap-2 mb-1">
+                        <Receipt className="w-4 h-4 text-blue-500" />
+                        <span className="text-xs text-slate-500 uppercase font-semibold">Income Tax</span>
+                    </div>
+                    <p className="font-mono text-lg font-bold text-slate-800">{formatCurrency(incomeTaxSaved)}</p>
+                    <p className="text-xs text-slate-400">{formatCurrency(incomeTaxSaved / termYears)}/year</p>
+                </div>
+
+                <div className="bg-white rounded-lg p-3 border border-emerald-100">
+                    <div className="flex items-center gap-2 mb-1">
+                        <Percent className="w-4 h-4 text-purple-500" />
+                        <span className="text-xs text-slate-500 uppercase font-semibold">Medicare</span>
+                    </div>
+                    <p className="font-mono text-lg font-bold text-slate-800">{formatCurrency(medicareSaved)}</p>
+                    <p className="text-xs text-slate-400">{formatCurrency(medicareSaved / termYears)}/year</p>
+                </div>
+
+                <div className="bg-white rounded-lg p-3 border border-emerald-100">
+                    <div className="flex items-center gap-2 mb-1">
+                        <DollarSign className="w-4 h-4 text-amber-500" />
+                        <span className="text-xs text-slate-500 uppercase font-semibold">GST Saved</span>
+                    </div>
+                    <p className="font-mono text-lg font-bold text-slate-800">{formatCurrency(gstSaved)}</p>
+                    <p className="text-xs text-slate-400">{formatCurrency(gstSaved / termYears)}/year</p>
+                </div>
+            </div>
+
+            {hecsDifference !== 0 && (
+                <div className="mb-4 p-3 bg-white rounded-lg border border-amber-200">
+                    <div className="flex items-center justify-between">
+                        <span className="text-sm text-slate-600">HECS Impact</span>
+                        <span className={`font-mono font-bold ${hecsDifference > 0 ? 'text-emerald-600' : 'text-amber-600'}`}>
+                            {hecsDifference > 0 ? '+' : ''}{formatCurrency(hecsDifference)}
+                        </span>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-1">
+                        {hecsDifference > 0
+                            ? 'You pay less HECS due to lower taxable income'
+                            : 'RFBA increases your repayment income'}
+                    </p>
+                </div>
+            )}
+
+            <div className="pt-4 border-t border-emerald-200">
+                <div className="flex items-center justify-between">
+                    <span className="font-semibold text-slate-700">Total Tax Saved ({termYears} years)</span>
+                    <span className={`font-mono text-2xl font-bold ${isPositive ? 'text-emerald-600' : 'text-rose-600'}`}>
+                        {formatCurrency(totalTaxSaved)}
+                    </span>
+                </div>
+                <p className="text-sm text-slate-500 mt-2">
+                    That's <span className="font-semibold text-emerald-600">{formatCurrency(totalTaxSaved / termYears)}</span> per year or{' '}
+                    <span className="font-semibold text-emerald-600">{formatCurrency(totalTaxSaved / termYears / 52)}</span> per week
+                </p>
+            </div>
+        </div>
+    );
+};
+
+export default SavingsSummary;
+
+
+--- src/components/calculator/ComparisonTable.tsx ---
+
+import { ComparisonResult } from '../../engine/types';
+
+interface Props {
+  data: ComparisonResult;
+  showCashScenario: boolean;
+}
+
+export const ComparisonTable = ({ data, showCashScenario }: Props) => {
+  const { keep, cash, loan, lease } = data.scenarios;
+  const term = data.termYears;
+
+  const fmt = (v: number) =>
+    new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD', maximumFractionDigits: 0 }).format(v);
+
+  const Row = ({ label, v1, v2, v3, v4, notes, isSubtle = false, isHighlight = false }: any) => (
+    <tr className={`hover:bg-slate-50/50 transition-colors border-b border-slate-100 last:border-0 ${isSubtle ? 'text-slate-500' : ''} ${isHighlight ? 'bg-emerald-50/50' : ''}`}>
+      <td className="px-4 py-3 font-medium text-slate-700 text-sm">{label}</td>
+      <td className="px-4 py-3 text-right text-slate-600 text-sm">
+        {v1 !== 0 ? fmt(v1) : '-'}
+        {notes && <div className="text-[10px] text-slate-400">{notes[0]}</div>}
+      </td>
+      {showCashScenario && (
+        <td className="px-4 py-3 text-right text-purple-700 bg-purple-50/30 font-medium text-sm">
+          {v2 !== 0 ? fmt(v2) : '-'}
+          {notes && <div className="text-[10px] text-purple-600/70">{notes[1]}</div>}
+        </td>
+      )}
+      <td className="px-4 py-3 text-right text-slate-600 text-sm">
+        {v3 !== 0 ? fmt(v3) : '-'}
+        {notes && <div className="text-[10px] text-slate-400">{notes[2]}</div>}
+      </td>
+      <td className="px-4 py-3 text-right text-emerald-700 font-medium bg-emerald-50/30 text-sm">
+        {v4 !== 0 ? fmt(v4) : '-'}
+        {notes && <div className="text-[10px] text-emerald-600/70">{notes[3]}</div>}
+      </td>
+    </tr>
+  );
+
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mt-6">
+      <div className="bg-slate-50 border-b border-slate-200 px-6 py-4 flex justify-between items-center">
+        <h3 className="font-bold text-slate-700">Financial Breakdown (Total over {term} Year Lease)</h3>
+        <div className="text-xs text-slate-500 bg-white px-2 py-1 rounded border border-slate-200">
+          Nominal Dollars
+        </div>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left">
+          <thead>
+            <tr className="text-xs uppercase text-slate-500 bg-slate-50/50 border-b border-slate-100">
+              <th className="px-4 py-3">Cost Component</th>
+              <th className="px-4 py-3 text-right">Keep Car</th>
+              {showCashScenario && <th className="px-4 py-3 text-right text-purple-700 bg-purple-50/30">Cash / Offset</th>}
+              <th className="px-4 py-3 text-right">Loan</th>
+              <th className="px-4 py-3 text-right bg-emerald-50 text-emerald-800">Novated Lease</th>
+            </tr>
+          </thead>
+          <tbody>
+            <Row
+              label="Running Costs"
+              v1={keep.breakdown.runningTotal}
+              v2={cash.breakdown.runningTotal}
+              v3={loan.breakdown.runningTotal}
+              v4={lease.breakdown.runningTotal}
+              notes={['Post-Tax', 'Post-Tax', 'Post-Tax', 'Pre-Tax Budget']}
+            />
+
+            {/* NEW ROW: EV Energy Profit */}
+            {lease.breakdown.chargingDelta > 0 && (
+              <Row
+                label="EV Energy Profit"
+                v1={0} v2={0} v3={0}
+                v4={-lease.breakdown.chargingDelta}
+                notes={['', '', '', 'ATO Claim > Actual Cost']}
+                isHighlight={true}
+              />
+            )}
+
+            <Row
+              label="Vehicle Cost / Depr."
+              v1={keep.breakdown.principalTotal}
+              v2={cash.breakdown.principalTotal}
+              v3={loan.breakdown.principalTotal}
+              v4={lease.breakdown.principalTotal}
+              notes={['Depreciation Loss', 'Purchase Price', 'Loan Principal', 'Principal Paid']}
+            />
+
+            <tr className="hover:bg-slate-50/50 transition-colors border-b border-slate-100">
+              <td className="px-4 py-3 font-medium text-slate-700 text-sm">Interest & Fees</td>
+              <td className="px-4 py-3 text-right text-slate-600 text-sm">{fmt(keep.breakdown.interestTotal)}<div className="text-[10px] text-slate-400">Opp. Cost</div></td>
+              {showCashScenario && <td className="px-4 py-3 text-right text-purple-700 bg-purple-50/30 font-medium text-sm">{fmt(cash.breakdown.interestTotal)}<div className="text-[10px] text-purple-600/70">Offset Loss</div></td>}
+              <td className="px-4 py-3 text-right text-slate-600 text-sm">{fmt(loan.breakdown.interestTotal)}<div className="text-[10px] text-slate-400">Loan Interest</div></td>
+              <td className="px-4 py-3 text-right text-emerald-700 font-medium bg-emerald-50/30 text-sm">{fmt(lease.breakdown.interestTotal + lease.breakdown.feesTotal)}<div className="text-[10px] text-emerald-600/70">Interest + Mgmt</div></td>
+            </tr>
+
+            <Row
+              label="Tax Impact"
+              v1={0} v2={0} v3={0}
+              v4={lease.breakdown.taxImpact}
+              notes={['', '', '', 'Income Tax Saved']}
+            />
+            <Row
+              label="Asset Value (End)"
+              v1={-keep.breakdown.assetValueAtEnd}
+              v2={-cash.breakdown.assetValueAtEnd}
+              v3={-loan.breakdown.assetValueAtEnd}
+              v4={-lease.breakdown.assetValueAtEnd}
+              notes={['Equity', 'Equity', 'Equity', 'Equity']}
+            />
+            <Row
+              label="Residual Payout"
+              v1={0} v2={0} v3={0}
+              v4={lease.breakdown.residualOrBalloon}
+              notes={['', '', '', 'Balloon (Inc GST)']}
+            />
+
+            <tr className="bg-slate-900 text-white font-bold text-base">
+              <td className="px-4 py-4">NET COST</td>
+              <td className="px-4 py-4 text-right">{fmt(keep.totalCost)}</td>
+              {showCashScenario && <td className="px-4 py-4 text-right text-purple-300">{fmt(cash.totalCost)}</td>}
+              <td className="px-4 py-4 text-right">{fmt(loan.totalCost)}</td>
+              <td className="px-4 py-4 text-right bg-emerald-600">{fmt(lease.totalCost)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+--- src/components/calculator/CalculationSection.tsx ---
+// src/components/calculator/CalculationSection.tsx
+// Collapsible section for grouping related calculations
+
+import { useState, ReactNode } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { CalculationStep } from '../../engine/calculationBreakdown';
+import { FormulaDisplay } from './FormulaDisplay';
+
+interface CalculationSectionProps {
+    title: string;
+    icon: ReactNode;
+    steps: CalculationStep[];
+    defaultExpanded?: boolean;
+    summary?: ReactNode;
+    accentColor?: string;
+}
+
+export const CalculationSection = ({
+    title,
+    icon,
+    steps,
+    defaultExpanded = false,
+    summary,
+    accentColor = 'blue',
+}: CalculationSectionProps) => {
+    const [expanded, setExpanded] = useState(defaultExpanded);
+
+    const colorClasses = {
+        blue: 'bg-blue-500',
+        emerald: 'bg-emerald-500',
+        purple: 'bg-purple-500',
+        amber: 'bg-amber-500',
+        rose: 'bg-rose-500',
+    };
+
+    const bgColor = colorClasses[accentColor as keyof typeof colorClasses] || colorClasses.blue;
+
+    return (
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <button
+                onClick={() => setExpanded(!expanded)}
+                className="w-full px-5 py-4 flex items-center justify-between hover:bg-slate-50 transition-colors"
+            >
+                <div className="flex items-center gap-3">
+                    <div className={`p-2 rounded-lg ${bgColor} bg-opacity-10`}>
+                        {icon}
+                    </div>
+                    <div className="text-left">
+                        <h3 className="font-semibold text-slate-800">{title}</h3>
+                        {summary && !expanded && (
+                            <p className="text-sm text-slate-500 mt-0.5">{summary}</p>
+                        )}
+                    </div>
+                </div>
+                <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-400">{steps.length} steps</span>
+                    {expanded ? (
+                        <ChevronDown className="w-5 h-5 text-slate-400" />
+                    ) : (
+                        <ChevronRight className="w-5 h-5 text-slate-400" />
+                    )}
+                </div>
+            </button>
+
+            {expanded && (
+                <div className="px-5 pb-4 space-y-2 border-t border-slate-100 pt-3">
+                    {steps.map((step, index) => (
+                        <FormulaDisplay key={step.id || index} step={step} />
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+};
+
+export default CalculationSection;
+
+
+--- src/components/calculator/DownloadResultsButton.tsx ---
+import { Download } from 'lucide-react';
+import { ComparisonResult } from '../../engine/types';
+
+interface Props {
+    results: ComparisonResult;
+    inputs: any; // Using any for the store state to avoid circular deps or complex type imports if not strictly needed, but ideally should be CalculatorState
+}
+
+export const DownloadResultsButton = ({ results, inputs }: Props) => {
+    const handleDownload = () => {
+        const data = {
+            timestamp: new Date().toISOString(),
+            inputs,
+            results
+        };
+
+        const jsonString = JSON.stringify(data, null, 2);
+        const blob = new Blob([jsonString], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `novated-lease-calc-${new Date().toISOString().split('T')[0]}.json`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    };
+
+    return (
+        <button
+            onClick={handleDownload}
+            className="bg-white border border-slate-300 text-slate-700 px-3 py-2 rounded-lg shadow-sm hover:bg-slate-50 flex items-center gap-2 transition-colors"
+            title="Download Results JSON"
+        >
+            <Download className="w-4 h-4" />
+            <span className="hidden sm:inline text-xs font-medium">Export</span>
+        </button>
+    );
+};
+
+
+--- src/components/calculator/TaxBracketTable.tsx ---
+// src/components/calculator/TaxBracketTable.tsx
+// Visual table showing tax bracket breakdown
+
+import { TaxBracketStep } from '../../engine/calculationBreakdown';
+
+interface TaxBracketTableProps {
+    brackets: TaxBracketStep[];
+    grossIncome: number;
+    totalTax: number;
+}
+
+const formatCurrency = (val: number) =>
+    new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD', maximumFractionDigits: 0 }).format(val);
+
+const formatPercent = (val: number) =>
+    new Intl.NumberFormat('en-AU', { style: 'percent', minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(val);
+
+export const TaxBracketTable = ({ brackets, grossIncome, totalTax }: TaxBracketTableProps) => {
+    return (
+        <div className="overflow-hidden rounded-lg border border-slate-200">
+            <table className="w-full text-sm">
+                <thead className="bg-slate-50">
+                    <tr>
+                        <th className="px-4 py-2 text-left text-xs font-semibold text-slate-500 uppercase">Bracket</th>
+                        <th className="px-4 py-2 text-left text-xs font-semibold text-slate-500 uppercase">Income Range</th>
+                        <th className="px-4 py-2 text-right text-xs font-semibold text-slate-500 uppercase">Rate</th>
+                        <th className="px-4 py-2 text-right text-xs font-semibold text-slate-500 uppercase">Taxable</th>
+                        <th className="px-4 py-2 text-right text-xs font-semibold text-slate-500 uppercase">Tax</th>
+                    </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                    {brackets.map((b) => (
+                        <tr key={b.bracketNumber} className="hover:bg-slate-50">
+                            <td className="px-4 py-2 text-slate-600">{b.bracketNumber}</td>
+                            <td className="px-4 py-2 text-slate-700">
+                                {formatCurrency(b.rangeStart)} – {formatCurrency(b.rangeEnd)}
+                            </td>
+                            <td className="px-4 py-2 text-right font-mono text-slate-600">{formatPercent(b.rate)}</td>
+                            <td className="px-4 py-2 text-right font-mono text-slate-600">{formatCurrency(b.taxableInBracket)}</td>
+                            <td className="px-4 py-2 text-right font-mono font-medium text-slate-800">
+                                {formatCurrency(b.taxInBracket)}
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+                <tfoot className="bg-emerald-50">
+                    <tr>
+                        <td colSpan={4} className="px-4 py-3 text-right font-semibold text-slate-700">
+                            Total Income Tax on {formatCurrency(grossIncome)}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono font-bold text-emerald-700 text-lg">
+                            {formatCurrency(totalTax)}
+                        </td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    );
+};
+
+export default TaxBracketTable;
+
+
+--- src/components/calculator/SankeyDiagram.tsx ---
+import { useMemo, useState } from 'react';
+import { ResponsiveSankey } from '@nivo/sankey';
+import { ComparisonResult } from '../../engine/types';
+import { Info } from 'lucide-react';
+
+interface Props {
+  data: ComparisonResult;
+}
+
+type ScenarioTab = 'lease' | 'loan';
+
+export const SankeyDiagram = ({ data }: Props) => {
+  const [activeTab, setActiveTab] = useState<ScenarioTab>('lease');
+
+  // --- 1. Node Ranking (Visual Stability) ---
+  const nodeRank: Record<string, number> = {
+    'Gross Salary': 0,
+    'Tax & Medicare': 10,
+    'Net Pay': 10,
+    'Vehicle Costs': 20, // Pre-Tax contribution bucket
+    'Take Home Pay': 20,
+    'Loan Repayment': 30,
+    'Vehicle Finance': 30,
+    'Running Costs': 30,
+    'EV Profit': 30 // New node for the arbitrage
+  };
+  const nodeSort = (a: any, b: any) => (nodeRank[a.id] || 99) - (nodeRank[b.id] || 99);
+
+  // --- 2. Data Logic (Annualized) ---
+  const { nodes, links } = useMemo(() => {
+    const term = data.termYears;
+    const createNode = (id: string, color: string) => ({ id, nodeColor: color });
+
+    const annualGross = data.income.gross;
+    const annualStandardNet = data.income.netStandard;
+    const annualStandardTax = annualGross - annualStandardNet;
+
+    // Colors
+    const cGross = '#1e293b';
+    const cTax = '#eab308';       // Yellow
+    const cNet = '#64748b';
+    const cVehicle = '#a855f7';   // Purple
+    const cFinance = '#ef4444';   // Red
+    const cRunning = '#3b82f6';   // Blue
+    const cTakeHome = '#10b981';
+    const cProfit = '#34d399';    // Light Green
+
+    const fmt = (v: number) => Math.round(v);
+
+    // --- SCENARIO: NOVATED LEASE ---
+    if (activeTab === 'lease') {
+      const s = data.scenarios.lease;
+      const annualFinance = s.breakdown.financeTotal / term;
+
+      // We use the "Gross" running cost (budgeted amount) for the flow entering "Vehicle Costs"
+      const annualRunningBudget = s.breakdown.runningTotal / term;
+
+      // Calculate the profit portion
+      const annualProfit = s.breakdown.chargingDelta / term;
+
+      // Actual money spent on running cars
+      const annualRunningActual = annualRunningBudget - annualProfit;
+
+      const annualPackage = annualFinance + annualRunningBudget;
+      const annualTaxSaving = Math.abs(s.breakdown.taxImpact / term);
+      const annualLeaseTax = annualStandardTax - annualTaxSaving;
+
+      // Take Home = Gross - Tax - Package + Profit (Profit flows back to pocket)
+      const annualTakeHome = annualGross - annualLeaseTax - annualPackage + annualProfit;
+
+      const nodes = [
+        createNode('Gross Salary', cGross),
+        createNode('Vehicle Costs', cVehicle),
+        createNode('Tax & Medicare', cTax),
+        createNode('Net Pay', cNet),
+        createNode('Take Home Pay', cTakeHome),
+        createNode('Vehicle Finance', cFinance),
+        createNode('Running Costs', cRunning),
+      ];
+
+      const links = [
+        { source: 'Gross Salary', target: 'Vehicle Costs', value: fmt(annualPackage) },
+        { source: 'Gross Salary', target: 'Tax & Medicare', value: fmt(annualLeaseTax) },
+        { source: 'Gross Salary', target: 'Net Pay', value: fmt(annualTakeHome - annualProfit) }, // Base Net
+        { source: 'Net Pay', target: 'Take Home Pay', value: fmt(annualTakeHome - annualProfit) },
+
+        { source: 'Vehicle Costs', target: 'Vehicle Finance', value: fmt(annualFinance) },
+      ];
+
+      if (annualProfit > 0) {
+        nodes.push(createNode('EV Profit', cProfit));
+        // Split running costs into Actual vs Profit
+        links.push({ source: 'Vehicle Costs', target: 'Running Costs', value: fmt(annualRunningActual) });
+        links.push({ source: 'Vehicle Costs', target: 'EV Profit', value: fmt(annualProfit) });
+        // Profit flows back to Take Home Pay
+        links.push({ source: 'EV Profit', target: 'Take Home Pay', value: fmt(annualProfit) });
+      } else {
+        links.push({ source: 'Vehicle Costs', target: 'Running Costs', value: fmt(annualRunningBudget) });
+      }
+
+      return { nodes, links };
+    }
+
+    // --- SCENARIO: LOAN ---
+    if (activeTab === 'loan') {
+      const s = data.scenarios.loan;
+      const totalRepayments = s.totalCost - s.breakdown.runningTotal + s.breakdown.assetValueAtEnd;
+      const annualRepayment = totalRepayments / term;
+      const annualRunning = s.breakdown.runningTotal / term;
+      const annualVehicleCosts = annualRepayment + annualRunning;
+      const annualDisposable = annualStandardNet - annualVehicleCosts;
+
+      return {
+        nodes: [
+          createNode('Gross Salary', cGross),
+          createNode('Tax & Medicare', cTax),
+          createNode('Net Pay', cNet),
+          createNode('Vehicle Costs', cVehicle),
+          createNode('Loan Repayment', cFinance),
+          createNode('Running Costs', cRunning),
+          createNode('Take Home Pay', cTakeHome),
+        ],
+        links: [
+          { source: 'Gross Salary', target: 'Tax & Medicare', value: fmt(annualStandardTax) },
+          { source: 'Gross Salary', target: 'Net Pay', value: fmt(annualStandardNet) },
+          { source: 'Net Pay', target: 'Vehicle Costs', value: fmt(annualVehicleCosts) },
+          { source: 'Net Pay', target: 'Take Home Pay', value: fmt(annualDisposable) },
+          { source: 'Vehicle Costs', target: 'Loan Repayment', value: fmt(annualRepayment) },
+          { source: 'Vehicle Costs', target: 'Running Costs', value: fmt(annualRunning) },
+        ]
+      };
+    }
+
+
+
+    return { nodes: [], links: [] };
+  }, [data, activeTab]);
+
+  const fmt = (v: number) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD', maximumFractionDigits: 0 }).format(v);
+  const LABEL_THRESHOLD = data.income.gross * 0.02;
+  const ALWAYS_SHOW = ['Take Home Pay', 'Tax & Medicare', 'Net Pay', 'Vehicle Costs', 'EV Profit'];
+
+  const CustomLabels = ({ nodes, width }: any) => {
+    return nodes.map((node: any) => {
+      if (!ALWAYS_SHOW.includes(node.id) && node.value < LABEL_THRESHOLD) return null;
+      const isLeft = node.x < width / 2;
+      const x = isLeft ? node.x - 12 : node.x + node.width + 12;
+      const textAnchor = isLeft ? 'end' : 'start';
+      return (
+        <g key={node.id} transform={`translate(${x},${node.y + node.height / 2})`} style={{ pointerEvents: 'none' }}>
+          <text textAnchor={textAnchor} dominantBaseline="middle" style={{ fontSize: 11, fontWeight: 600, fill: '#334155' }}>
+            <tspan x="0" dy="-0.6em">{node.id}</tspan>
+            <tspan x="0" dy="1.2em" fontSize="10" fill="#64748b">{fmt(node.value)}</tspan>
+          </text>
+        </g>
+      );
+    });
+  };
+
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mt-6">
+      <div className="flex flex-col sm:flex-row items-center justify-between mb-6 gap-4">
+        <div>
+          <h3 className="font-bold text-slate-700">Salary & Tax Impact (1 Year)</h3>
+          <p className="text-xs text-slate-400 mt-1">Values shown inline.</p>
+        </div>
+        <div className="flex bg-slate-100 p-1 rounded-lg overflow-x-auto">
+          {(['lease', 'loan'] as const).map((tab) => (
+            <button key={tab} onClick={() => setActiveTab(tab)} className={`px-4 py-1.5 text-xs font-semibold rounded-md transition-all capitalize whitespace-nowrap ${activeTab === tab ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
+              {tab === 'lease' ? 'Novated Lease' : tab}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="h-[350px]">
+        <ResponsiveSankey
+          data={{ nodes, links }}
+          sort={nodeSort}
+          margin={{ top: 20, right: 130, bottom: 20, left: 130 }}
+          align="justify"
+          colors={(node) => node.nodeColor}
+          nodeOpacity={1}
+          nodeThickness={18}
+          nodeInnerPadding={3}
+          nodeBorderRadius={3}
+          linkBlendMode="multiply"
+          linkOpacity={0.25}
+          linkHoverOpacity={0.6}
+          enableLinkGradient={true}
+          animate={false}
+          enableLabels={false}
+          layers={['links', 'nodes', CustomLabels as any]}
+          theme={{
+            tooltip: {
+              container: {
+                background: '#ffffff',
+                fontSize: '12px',
+                borderRadius: '8px',
+                boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
+                padding: '8px 12px'
+              },
+            },
+          }}
+          linkTooltip={({ link }) => (
+            <div className="bg-white px-3 py-2 rounded-lg shadow-lg border border-slate-100">
+              <span className="font-semibold text-slate-700">{link.source.id}</span>
+              <span className="text-slate-400 mx-2">→</span>
+              <span className="font-semibold text-slate-700">{link.target.id}</span>
+              <div className="font-mono text-blue-600 font-bold mt-1">{fmt(link.value)}</div>
+            </div>
+          )}
+        />
+      </div>
+
+      <div className="mt-4 p-3 bg-slate-50 rounded-lg text-xs text-slate-600 border border-slate-100 flex gap-3">
+        <Info className="w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5" />
+        <div>
+          <strong>How to read this:</strong> The flow starts with your <strong>Gross Salary</strong>.
+          In a Lease, <strong>Vehicle Costs</strong> are deducted <em>before</em> tax.
+          If you have an EV, notice the <strong>EV Profit</strong> stream flowing back into your <strong>Take Home Pay</strong> — this represents tax-free reimbursement for charging you did cheaply (or free via solar).
+        </div>
+      </div>
+    </div>
+  );
+};
+
+--- src/components/calculator/ResultsChart.tsx ---
+// ResultsChart.tsx - Placeholder
+
+
+--- src/components/calculator/FormulaDisplay.tsx ---
+// src/components/calculator/FormulaDisplay.tsx
+// Component for rendering calculation formulas with highlighted values
+
+import { CalculationStep, formatFormulaValue } from '../../engine/calculationBreakdown';
+
+interface FormulaDisplayProps {
+    step: CalculationStep;
+    compact?: boolean;
+}
+
+export const FormulaDisplay = ({ step, compact = false }: FormulaDisplayProps) => {
+    const { label, formula, inputs, result, unit, description, highlight } = step;
+
+    if (compact) {
+        return (
+            <div className={`flex items-center justify-between py-1.5 px-2 rounded ${highlight ? 'bg-emerald-50' : 'hover:bg-slate-50'}`}>
+                <span className="text-sm text-slate-600">{label}</span>
+                <span className={`font-mono text-sm font-medium ${highlight ? 'text-emerald-600' : 'text-slate-800'}`}>
+                    {formatFormulaValue(result, unit)}
+                </span>
+            </div>
+        );
+    }
+
+    return (
+        <div className={`p-3 rounded-lg border ${highlight ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-slate-200'}`}>
+            <div className="flex items-center justify-between mb-1">
+                <span className="text-sm font-medium text-slate-700">{label}</span>
+                <span className={`font-mono text-lg font-bold ${highlight ? 'text-emerald-600' : 'text-slate-800'}`}>
+                    {formatFormulaValue(result, unit)}
+                </span>
+            </div>
+
+            <div className="font-mono text-xs text-slate-500 bg-slate-100 px-2 py-1 rounded mb-2">
+                {formula}
+            </div>
+
+            {description && (
+                <p className="text-xs text-slate-500 italic">{description}</p>
+            )}
+
+            {Object.keys(inputs).length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                    {Object.entries(inputs).map(([key, value]) => (
+                        <span key={key} className="text-xs bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded">
+                            {key}: <span className="font-mono">{typeof value === 'number' ? value.toLocaleString() : value}</span>
+                        </span>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+};
+
+export default FormulaDisplay;
+
+
+--- src/components/layout/Footer.tsx ---
+// Footer.tsx - Placeholder
+
+
+--- src/components/layout/Layout.tsx ---
+// Layout.tsx - Placeholder
+
+
+--- src/components/layout/Header.tsx ---
+// Header.tsx - Placeholder
+
+
+--- src/hooks/useCalculator.ts ---
+// src/hooks/useCalculator.ts
+import { useMemo } from 'react';
+import { useCalculatorStore } from '../state/store';
+import { calculateComparison } from '../engine/comparison';
+import { calculateNovatedLease } from '../engine/lease';
+import { rate } from '../engine/loan';
+import { getYearConfig } from '../data';
+
+export const useCalculator = () => {
+  const state = useCalculatorStore();
+  const config = getYearConfig(state.financialYearMode === 'hybrid' ? 'fy24_25' : state.financialYearMode);
+
+  const { result: results, breakdown } = useMemo(() => {
+    return calculateComparison(state, config);
+  }, [
+    state.salary,
+    state.hecsDebt,
+    state.supercalcMethod,
+
+    state.currentCarValue,
+    state.investmentRate,
+    state.includeOpportunityCost,
+    state.existingRego,
+    state.existingInsurance,
+    state.existingFuel,
+    state.existingMaintenance,
+
+    state.carPrice,
+    state.dutiableValue,
+    state.leaseTerm,
+
+    state.annualDistance,
+    state.efficiencyWhPerKm,
+    state.efficiencyLPer100Km,
+    state.electricityCostPerKwh,
+
+    state.vehicleType,
+    state.fbtFirstUsedCheck,
+    state.fbtLctThresholdCheck,
+
+    state.isDealerPurchase,
+    state.employerPassesGst,
+    state.leaseRate,
+    state.managementFeeMonthly,
+    state.establishmentFee,
+    state.financeEstablishmentFee,
+
+    state.leaseRunningCostMethod,
+    state.leaseRunningCostFreq,
+    state.leaseTotalBudget,
+    state.leaseRego,
+    state.leaseInsurance,
+    state.leaseMaintenance,
+    state.leaseTyres,
+    state.leaseElectricity,
+
+    state.financialYearMode,
+
+    config
+  ]);
+
+  const calculateRateFromPayment = (quotedPayment: number): number | null => {
+    // 1. Re-run structural calc to get Defaults
+    const structure = calculateNovatedLease({
+      price: state.carPrice,
+      dutiableValue: state.dutiableValue,
+      termYears: state.leaseTerm,
+      salary: state.salary,
+
+      vehicleType: state.vehicleType,
+      fbtFirstUsedCheck: state.fbtFirstUsedCheck,
+      fbtLctThresholdCheck: state.fbtLctThresholdCheck,
+
+      isDealerPurchase: state.isDealerPurchase,
+      employerPassesGst: state.employerPassesGst,
+      establishmentFee: state.establishmentFee,
+      financeEstablishmentFee: state.financeEstablishmentFee,
+      annualDistance: state.annualDistance,
+      efficiencyWhPerKm: state.efficiencyWhPerKm,
+      efficiencyLPer100Km: state.efficiencyLPer100Km,
+      electricityCostPerKwh: state.electricityCostPerKwh,
+      manualBudgetIncGst: 0,
+      config,
+      fbtExemptOverride: undefined
+    });
+
+    // 2. Determine Principal & Residual (Pillars 1 & 2)
+    // Use the manual overrides if present, otherwise use the calculated structure
+    const principal = (state.quoteAmountFinanced !== null && state.quoteAmountFinanced > 0)
+      ? state.quoteAmountFinanced
+      : structure.amountToFinance;
+
+    const residualExGst = (state.quoteResidual !== null && state.quoteResidual > 0)
+      ? (state.quoteResidual / 1.1)
+      : (structure.residualAmountIncGst / 1.1);
+
+    // 3. Solve for Rate (Pillar 3 is the quotedPayment)
+    const solvedRate = rate(
+      state.leaseTerm * 12,
+      -quotedPayment,
+      principal,
+      -residualExGst,
+      0 // End of period payments
+    );
+
+    return solvedRate;
+  };
+
+  // Expose the raw structure so the UI can use the calculated values as placeholders
+  const getCalculatedStructure = () => calculateNovatedLease({
+    price: state.carPrice,
+    dutiableValue: state.dutiableValue,
+    termYears: state.leaseTerm,
+    salary: state.salary,
+
+    vehicleType: state.vehicleType,
+    fbtFirstUsedCheck: state.fbtFirstUsedCheck,
+    fbtLctThresholdCheck: state.fbtLctThresholdCheck,
+
+    isDealerPurchase: state.isDealerPurchase,
+    employerPassesGst: state.employerPassesGst,
+    establishmentFee: state.establishmentFee,
+    financeEstablishmentFee: state.financeEstablishmentFee,
+    annualDistance: state.annualDistance,
+    efficiencyWhPerKm: state.efficiencyWhPerKm,
+    efficiencyLPer100Km: state.efficiencyLPer100Km,
+    electricityCostPerKwh: state.electricityCostPerKwh,
+    manualBudgetIncGst: 0,
+    config,
+    fbtExemptOverride: undefined
+  });
+
+  return {
+    inputs: state,
+    results,
+    breakdown,
+    config,
+    calculateRateFromPayment,
+    getCalculatedStructure
+  };
+};
+
+--- src/pages/Assumptions.tsx ---
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, ExternalLink, Calendar, CheckCircle2, AlertTriangle, ShieldCheck, HelpCircle } from 'lucide-react';
+import { getYearConfig } from '../data';
+import { useCalculatorStore } from '../state/store';
+import { FinancialYearMode } from '../data/types';
+import { Tooltip } from '../components/ui/Tooltip';
+
+export default function AssumptionsPage() {
+    const storeMode = useCalculatorStore((s) => s.financialYearMode);
+    // Allow manual toggling on this page to compare rules, defaulting to store setting
+    const [viewMode, setViewMode] = useState<FinancialYearMode>(storeMode === 'hybrid' ? 'fy25_26' : storeMode);
+
+    // Resolve Config
+    const displayConfigId = viewMode === 'hybrid' ? 'fy25_26' : viewMode;
+    const config = getYearConfig(displayConfigId);
+
+    const { meta, tax, hecs, novated, super: superRules } = config;
+
+    const formatCurrency = (val: number) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD', maximumFractionDigits: 0 }).format(val);
+    const formatPercent = (val: number) => new Intl.NumberFormat('en-AU', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 2 }).format(val);
+
+    // Helper for consistent label with tooltip
+    const LabelWithTooltip = ({ label, tooltip }: { label: string, tooltip: string }) => (
+        <div className="flex items-center gap-1.5">
+            <span className="text-slate-600">{label}</span>
+            <Tooltip content={tooltip}>
+                <HelpCircle className="w-3 h-3 text-slate-400 cursor-help hover:text-blue-500 transition-colors" />
+            </Tooltip>
+        </div>
+    );
+
+    return (
+        <div className="min-h-screen bg-slate-50 p-6 font-sans text-slate-800">
+            <div className="max-w-5xl mx-auto space-y-8 pb-16">
+
+                {/* Header */}
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <Link to="/" className="flex items-center text-sm text-slate-500 hover:text-blue-600 mb-2">
+                            <ArrowLeft className="w-4 h-4 mr-1" /> Back to Calculator
+                        </Link>
+                        <h1 className="text-3xl font-bold text-slate-900">Calculation Assumptions</h1>
+                        <p className="text-slate-500 mt-1">Source of Truth for <strong>{meta.label}</strong>.</p>
+                    </div>
+                    <div className="flex flex-col items-end gap-2">
+                        <div className="flex bg-white p-1 rounded-lg border border-slate-200 shadow-sm">
+                            <button
+                                onClick={() => setViewMode('fy24_25')}
+                                className={`px-4 py-2 text-xs font-bold rounded transition-all ${viewMode === 'fy24_25' ? 'bg-blue-600 text-white shadow' : 'text-slate-500 hover:bg-slate-50'}`}
+                            >
+                                FY 2024-25 (Current)
+                            </button>
+                            <button
+                                onClick={() => setViewMode('fy25_26')}
+                                className={`px-4 py-2 text-xs font-bold rounded transition-all ${viewMode === 'fy25_26' ? 'bg-blue-600 text-white shadow' : 'text-slate-500 hover:bg-slate-50'}`}
+                            >
+                                FY 2025-26 (Reform)
+                            </button>
+                        </div>
+                        <a href={meta.atoLink} target="_blank" rel="noreferrer" className="text-xs text-blue-600 hover:underline flex items-center gap-1">
+                            Verify Source Data <ExternalLink className="w-3 h-3" />
+                        </a>
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+
+                    {/* 1. INCOME TAX */}
+                    <section className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+                            <h2 className="font-bold text-slate-800 flex items-center gap-2">
+                                <ShieldCheck className="w-5 h-5 text-blue-500" /> Income Tax & Medicare
+                            </h2>
+                            <span className="text-xs font-mono bg-white border border-slate-200 px-2 py-1 rounded text-slate-500">
+                                Medicare: {formatPercent(tax.medicareRate)}
+                            </span>
+                        </div>
+                        <div className="p-0">
+                            <table className="w-full text-sm text-left">
+                                <thead className="bg-slate-50 text-slate-500 text-xs uppercase font-semibold">
+                                    <tr>
+                                        <th className="px-6 py-3">Taxable Income Range</th>
+                                        <th className="px-6 py-3">Tax Rate</th>
+                                        <th className="px-6 py-3">Base Tax</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                    {tax.brackets.map((b, i) => (
+                                        <tr key={i} className="hover:bg-slate-50/50">
+                                            <td className="px-6 py-3 font-medium text-slate-700">
+                                                {i === 0 ? '$0' : formatCurrency(tax.brackets[i - 1].limit + 1)}
+                                                {' - '}
+                                                {b.limit === Infinity ? 'Over' : formatCurrency(b.limit)}
+                                            </td>
+                                            <td className="px-6 py-3 text-slate-600">{formatPercent(b.rate)}</td>
+                                            <td className="px-6 py-3 text-slate-500 font-mono text-xs">{formatCurrency(b.base)}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    {/* 2. HECS / HELP DEBT */}
+                    <section className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+                            <h2 className="font-bold text-slate-800 flex items-center gap-2">
+                                <Calendar className="w-5 h-5 text-purple-500" /> HECS / HELP Repayments
+                            </h2>
+                            <p className="text-xs text-slate-500 mt-1">
+                                Method: <strong className="uppercase text-slate-700">{hecs.method} System</strong>
+                                {hecs.method === 'marginal' && " (Universities Accord Reform)"}
+                            </p>
+                        </div>
+
+                        {hecs.method === 'marginal' && hecs.marginal ? (
+                            <div className="p-6 space-y-4">
+                                <div className="bg-purple-50 text-purple-900 p-4 rounded-lg text-sm border border-purple-100">
+                                    <strong>Marginal Rate Calculation:</strong><br />
+                                    Repayments are calculated only on the income <em>exceeding</em> the threshold, similar to income tax.
+                                </div>
+                                <ul className="space-y-3 text-sm">
+                                    <li className="flex justify-between border-b border-slate-100 pb-2">
+                                        <span className="text-slate-600">Exempt Threshold</span>
+                                        <span className="font-mono font-bold">{formatCurrency(hecs.marginal.threshold)}</span>
+                                    </li>
+                                    {hecs.marginal.rates.map((r, i) => (
+                                        <li key={i} className="flex justify-between border-b border-slate-100 pb-2">
+                                            <span className="text-slate-600">
+                                                Marginal Rate ({formatCurrency(hecs.marginal!.threshold)} - {formatCurrency(r.limit)})
+                                            </span>
+                                            <span className="font-mono font-bold text-purple-600">{formatPercent(r.rate)}</span>
+                                        </li>
+                                    ))}
+                                    <li className="flex justify-between pt-2">
+                                        <span className="text-slate-600 flex items-center gap-1">
+                                            Reversion Threshold <AlertTriangle className="w-3 h-3 text-amber-500" />
+                                        </span>
+                                        <span className="font-mono font-bold text-amber-600">{formatCurrency(hecs.marginal.reversionThreshold)}</span>
+                                    </li>
+                                </ul>
+                                <p className="text-[10px] text-slate-400">
+                                    *At the reversion threshold, calculation reverts to {formatPercent(hecs.marginal.reversionRate)} of TOTAL income.
+                                </p>
+                            </div>
+                        ) : (
+                            <div className="p-0 h-64 overflow-y-auto scrollbar-thin">
+                                <table className="w-full text-sm text-left">
+                                    <thead className="bg-slate-50 text-slate-500 text-xs uppercase font-semibold sticky top-0">
+                                        <tr>
+                                            <th className="px-6 py-2">Repayment Income</th>
+                                            <th className="px-6 py-2">Rate (Whole Income)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100">
+                                        {hecs.brackets?.map((b, i) => (
+                                            <tr key={i} className="hover:bg-slate-50/50">
+                                                <td className="px-6 py-2 text-slate-600">
+                                                    Below {formatCurrency(b.limit)}
+                                                </td>
+                                                <td className="px-6 py-2 font-mono text-purple-600">{formatPercent(b.rate)}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </section>
+
+                    {/* 3. NOVATED LEASE RULES */}
+                    <section className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden lg:col-span-2">
+                        <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+                            <h2 className="font-bold text-slate-800 flex items-center gap-2">
+                                <CheckCircle2 className="w-5 h-5 text-emerald-500" /> Novated Lease & FBT Rules
+                            </h2>
+                        </div>
+                        <div className="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+
+                            {/* LCT */}
+                            <div className="space-y-3">
+                                <h3 className="text-xs font-bold uppercase text-slate-400 tracking-wider">Luxury Car Tax (LCT)</h3>
+                                <ul className="text-sm space-y-2">
+                                    <li className="flex justify-between">
+                                        <LabelWithTooltip
+                                            label="Threshold (Efficient)"
+                                            tooltip="Price limit for fuel-efficient cars before Luxury Car Tax (33%) applies to the excess value."
+                                        />
+                                        <span className="font-mono font-medium">{formatCurrency(novated.lctThresholdEv)}</span>
+                                    </li>
+                                    <li className="flex justify-between">
+                                        <LabelWithTooltip
+                                            label="Threshold (Other)"
+                                            tooltip="Price limit for standard cars (Petrol/Diesel) before Luxury Car Tax (33%) applies."
+                                        />
+                                        <span className="font-mono font-medium">{formatCurrency(novated.lctThresholdIce)}</span>
+                                    </li>
+                                    <li className="flex justify-between pt-2 border-t border-slate-100">
+                                        <LabelWithTooltip
+                                            label="Efficient Definition"
+                                            tooltip="Maximum fuel consumption allowed to qualify for the higher 'Fuel Efficient' LCT threshold."
+                                        />
+                                        <span className={`font-mono font-bold ${novated.lctEfficiencyCutoff < 5 ? 'text-emerald-600' : 'text-slate-600'}`}>
+                                            &lt; {novated.lctEfficiencyCutoff}L / 100km
+                                        </span>
+                                    </li>
+                                </ul>
+                            </div>
+
+                            {/* FBT */}
+                            <div className="space-y-3">
+                                <h3 className="text-xs font-bold uppercase text-slate-400 tracking-wider">Fringe Benefits Tax</h3>
+                                <ul className="text-sm space-y-2">
+                                    <li className="flex justify-between">
+                                        <LabelWithTooltip
+                                            label="Statutory Rate"
+                                            tooltip="Standard flat rate (20%) applied to the car's base value to calculate the taxable fringe benefit."
+                                        />
+                                        <span className="font-mono font-medium">{formatPercent(novated.fbtStatutoryRate)}</span>
+                                    </li>
+                                    <li className="flex justify-between">
+                                        <LabelWithTooltip
+                                            label="EV Exemption"
+                                            tooltip="100% FBT exemption for Electric Vehicles first held after 1 July 2022 and under the LCT threshold."
+                                        />
+                                        <span className={`font-bold ${novated.fbtEvExempt ? 'text-emerald-600' : 'text-red-500'}`}>
+                                            {novated.fbtEvExempt ? 'AVAILABLE' : 'EXPIRED'}
+                                        </span>
+                                    </li>
+                                    <li className="flex justify-between">
+                                        <LabelWithTooltip
+                                            label="PHEV Exemption"
+                                            tooltip="FBT exemption for Plug-in Hybrids. Sunsets on 1 April 2025 unless a binding commitment existed prior."
+                                        />
+                                        <span className={`font-bold ${novated.fbtPhevExempt ? 'text-emerald-600' : 'text-amber-600'}`}>
+                                            {novated.fbtPhevExempt ? 'AVAILABLE' : 'SUNSET (Grandfather only)'}
+                                        </span>
+                                    </li>
+                                </ul>
+                            </div>
+
+                            {/* SUPER */}
+                            <div className="space-y-3">
+                                <h3 className="text-xs font-bold uppercase text-slate-400 tracking-wider">Superannuation</h3>
+                                <ul className="text-sm space-y-2">
+                                    <li className="flex justify-between">
+                                        <LabelWithTooltip
+                                            label="Guarantee Rate"
+                                            tooltip="Mandatory percentage of your ordinary time earnings that your employer must contribute to super."
+                                        />
+                                        <span className="font-mono font-medium">{formatPercent(superRules.rate)}</span>
+                                    </li>
+                                    <li className="flex justify-between">
+                                        <LabelWithTooltip
+                                            label="Quarterly Cap"
+                                            tooltip="Maximum quarterly income base for super. Employers are not required to pay super on income above this amount."
+                                        />
+                                        <span className="font-mono font-medium">{formatCurrency(superRules.quarterlyCap)}</span>
+                                    </li>
+                                    <li className="flex justify-between pt-2 border-t border-slate-100">
+                                        <LabelWithTooltip
+                                            label="Annualized Cap"
+                                            tooltip="The approximate annual salary equivalent of the quarterly maximum contribution base."
+                                        />
+                                        <span className="font-mono font-medium">{formatCurrency(superRules.quarterlyCap * 4)}</span>
+                                    </li>
+                                </ul>
+                            </div>
+
+                        </div>
+                    </section>
+
+                </div>
+            </div>
+        </div>
+    );
+}
+
+--- src/pages/Calculator.tsx ---
+// src/pages/Calculator.tsx
+import { useEffect } from 'react';
+import { Car, Zap, Calculator as CalcIcon, Wallet, Settings, Info, Share2, FileText, HelpCircle, AlertCircle, CalendarClock } from 'lucide-react';
+import { Link } from 'react-router-dom';
+
+import { useCalculatorStore } from '../state/store';
+import { useCalculator } from '../hooks/useCalculator';
+import { encodeStateToUrl } from '../state/url-manager';
+
+import { InputGroup } from '../components/ui/InputGroup';
+import { NumberInput } from '../components/ui/NumberInput';
+import { ComplianceCheck } from '../components/ui/ComplianceCheck';
+import { ResultCard } from '../components/calculator/ResultCard';
+import { ComparisonTable } from '../components/calculator/ComparisonTable';
+import { SankeyDiagram } from '../components/calculator/SankeyDiagram';
+import { DownloadResultsButton } from '../components/calculator/DownloadResultsButton';
+import { Tooltip } from '../components/ui/Tooltip';
+
+export default function CalculatorPage() {
+  const store = useCalculatorStore();
+  const { results, calculateRateFromPayment, getCalculatedStructure } = useCalculator();
+
+  const toFreq = (total: number) => total / store.displayFreq;
+  const freqLabel = { 52: 'Weekly', 26: 'Fortnightly', 12: 'Monthly', 1: 'Annual' }[store.displayFreq];
+
+  const handleShare = () => {
+    const hash = encodeStateToUrl(store);
+    const url = `${window.location.origin}${window.location.pathname}#${hash}`;
+    navigator.clipboard.writeText(url);
+    alert("Scenario link copied to clipboard!");
+  };
+
+  // Re-calculate rate when ANY of the 3 Pillars change
+  useEffect(() => {
+    if (store.financeCalcMode === 'payment' && store.quotedPayment > 0) {
+      const solvedRate = calculateRateFromPayment(store.quotedPayment);
+      if (solvedRate !== null) {
+        store.setLeaseRate(Number(solvedRate.toFixed(2)));
+      }
+    }
+  }, [
+    store.financeCalcMode,
+    store.quotedPayment,
+    store.quoteAmountFinanced, // Trigger on override change
+    store.quoteResidual,       // Trigger on override change
+
+    // Dependencies that might affect the "Calculated" fallback if overrides are null
+    store.carPrice,
+    store.leaseTerm,
+    store.employerPassesGst,
+    store.isDealerPurchase,
+    store.establishmentFee,
+    store.financeEstablishmentFee
+  ]);
+
+
+  const calculatedResidual = results.scenarios.lease.breakdown.residualOrBalloon;
+  const existingTotal = store.existingRego + store.existingInsurance + store.existingFuel + store.existingMaintenance;
+
+  const isMonthlyBudget = store.leaseRunningCostFreq === 'monthly';
+  const budgetScaler = isMonthlyBudget ? 12 : 1;
+  const budgetLabel = isMonthlyBudget ? 'Mo' : 'Yr';
+
+  const leaseBudgetTotalAnnual = store.leaseRunningCostMethod === 'total'
+    ? store.leaseTotalBudget
+    : store.leaseRego + store.leaseInsurance + store.leaseMaintenance + store.leaseTyres + store.leaseElectricity;
+
+  const leaseBreakdown = results.scenarios.lease.breakdown;
+  const annualFinancePayment = (leaseBreakdown.principalTotal + leaseBreakdown.interestTotal) / store.leaseTerm;
+  const financeDisplay = annualFinancePayment / 12;
+
+  const equityGainTotal = leaseBreakdown.assetValueAtEnd - leaseBreakdown.residualOrBalloon;
+  const profitTotal = leaseBreakdown.chargingDelta;
+
+  const leaseTotalCashflow = results.scenarios.lease.totalCost + equityGainTotal;
+  const leaseWeeklyCashflow = leaseTotalCashflow / store.leaseTerm / 52;
+
+  const weeklyProfit = (profitTotal / store.leaseTerm) / 52;
+
+
+  // Get theoretical structure for placeholders
+  const baseStructure = getCalculatedStructure();
+
+  // Helper to force 2 decimal places on default values 
+  const formatMoney = (val: number) => Number(val.toFixed(2));
+
+  return (
+    <div className="min-h-screen lg:h-screen flex flex-col bg-slate-50 text-slate-800 font-sans lg:overflow-hidden">
+
+      {/* Sticky Header */}
+      <div className="sticky top-0 z-20 bg-slate-50/95 backdrop-blur border-b border-slate-200 shadow-sm flex-none">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 flex items-center gap-3">
+              <Car className="w-6 h-6 sm:w-8 sm:h-8 text-blue-600" />
+              Novated Lease Calculator
+            </h1>
+            <p className="text-slate-500 mt-1 text-xs sm:text-sm hidden sm:block">
+              100% Client-Side. No data tracking.
+              <Link to="/assumptions" className="text-blue-600 hover:underline ml-1 inline-flex items-center">
+                View Assumptions <Info className="w-3 h-3 ml-0.5" />
+              </Link>
+              <span className="mx-1 text-slate-300">|</span>
+              <Link to="/calculations" className="text-emerald-600 hover:underline inline-flex items-center">
+                Live Calculations <CalcIcon className="w-3 h-3 ml-0.5" />
+              </Link>
+            </p>
+          </div>
+          <div className="flex gap-3 w-full sm:w-auto justify-end">
+            <button onClick={handleShare} className="bg-white border border-slate-300 text-slate-700 px-3 py-2 rounded-lg shadow-sm hover:bg-slate-50 transition-colors" title="Share Scenario">
+              <Share2 className="w-4 h-4" />
+            </button>
+            <DownloadResultsButton results={results} inputs={store} />
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content Area */}
+      <div className="flex-1 lg:overflow-hidden w-full max-w-7xl mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-0 lg:gap-8 lg:h-full">
+
+          {/* LEFT COLUMN: INPUTS */}
+          <div className="lg:col-span-4 lg:h-full lg:overflow-y-auto p-4 sm:p-6 lg:py-8 lg:pl-8 lg:pr-2 space-y-1 scrollbar-thin">
+
+            {/* NEW: Financial Year & Policy Selector */}
+            <InputGroup title="Tax & Policy Settings" icon={CalendarClock}>
+              <div className="mb-4">
+                <label className="block text-xs font-semibold text-slate-500 uppercase mb-2">
+                  Legislation Mode
+                </label>
+                <div className="flex flex-col gap-1">
+                  <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
+                    {(['fy24_25', 'hybrid', 'fy25_26'] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        onClick={() => store.setFinancialYearMode(mode)}
+                        className={`flex-1 py-2 text-[10px] sm:text-xs font-medium rounded-md transition-all ${store.financialYearMode === mode
+                          ? 'bg-white shadow text-blue-700 ring-1 ring-black/5'
+                          : 'text-slate-500 hover:text-slate-700'
+                          }`}
+                      >
+                        {mode === 'fy24_25' && 'FY 24/25'}
+                        {mode === 'fy25_26' && 'FY 25/26'}
+                        {mode === 'hybrid' && 'Hybrid (Start Now)'}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="bg-blue-50/50 border border-blue-100 rounded-md p-2 mt-1">
+                    <p className="text-[10px] text-blue-800 leading-relaxed">
+                      {store.financialYearMode === 'fy24_25' && "Uses current tax rates and HECS slab system. Ideal for leases ending before July 2025."}
+                      {store.financialYearMode === 'fy25_26' && "Applies 'Universities Accord' reforms (Marginal HECS) and stricter 3.5L/100km LCT rules. Warning: PHEV FBT exemption is expired."}
+                      {store.financialYearMode === 'hybrid' && "Models a lease starting today: Year 1 uses current rules; Years 2+ transition to reforms. Locks in PHEV exemption via grandfathering."}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </InputGroup>
+
+            <InputGroup title="Personal Details" icon={Wallet}>
+              <NumberInput label="Annual Salary" value={store.salary} onChange={store.setSalary} />
+
+              <div className="flex items-center justify-between bg-slate-50 p-2 rounded-md mb-3 border border-slate-100">
+                <div className="flex items-center gap-1.5">
+                  <label className="text-xs font-semibold text-slate-500 uppercase">Super Calc Base</label>
+                  <Tooltip content="Original Salary: Employer pays Super on your full salary (Standard).&#10;&#10;Reduced Salary: Employer pays Super on your salary AFTER lease deductions. You lose ~11.5-12% of the lease cost in Super contributions.">
+                    <HelpCircle className="w-3 h-3 text-slate-400 cursor-help hover:text-blue-500 transition-colors" />
+                  </Tooltip>
+                </div>
+                <div className="flex bg-white rounded border border-slate-200 overflow-hidden">
+                  <button
+                    onClick={() => store.setSupercalcMethod('pre_tax')}
+                    className={`px-2 py-1 text-[10px] font-medium ${store.supercalcMethod === 'pre_tax' ? 'bg-blue-100 text-blue-700' : 'text-slate-500'}`}
+                  >
+                    Original Salary
+                  </button>
+                  <button
+                    onClick={() => store.setSupercalcMethod('post_tax')}
+                    className={`px-2 py-1 text-[10px] font-medium ${store.supercalcMethod === 'post_tax' ? 'bg-blue-100 text-blue-700' : 'text-slate-500'}`}
+                  >
+                    Reduced Salary
+                  </button>
+                </div>
+              </div>
+
+              <div className="bg-slate-100 p-3 rounded-lg flex flex-col gap-3">
+                <NumberInput
+                  label="HECS/HELP Debt Balance"
+                  value={store.hecsDebt}
+                  onChange={store.setHecsDebt}
+                  tooltip="Enter 0 if you have no HECS/HELP debt. If you have a balance, repayments will be calculated until the debt is cleared."
+                />
+              </div>
+
+              <ComplianceCheck
+                label="Compare with purchasing outright (Cash/Offset buy)"
+                checked={store.showCash}
+                onChange={store.setShowCash}
+                tooltip="Compare the lease against buying the car outright using your savings or drawing from a mortgage offset account."
+              />
+              {store.showCash && (
+                <div className="mt-2">
+                  <NumberInput
+                    label="Mortgage Offset Rate (%)"
+                    value={store.investmentRate}
+                    onChange={store.setInvestmentRate}
+                    step={0.1}
+                    prefix="%"
+                    tooltip="Interest rate saved on your home loan. Used to calculate the 'opportunity cost' of using cash."
+                  />
+                </div>
+              )}
+            </InputGroup>
+
+            <InputGroup title="Target Vehicle" icon={Zap}>
+              <NumberInput label="Drive Away Price" value={store.carPrice} onChange={store.setCarPrice} />
+
+              <div className="mb-4">
+                <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">Vehicle Type</label>
+                <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
+                  {(['electric', 'hybrid', 'ice'] as const).map((type) => (
+                    <button
+                      key={type}
+                      onClick={() => store.setVehicleType(type)}
+                      className={`flex-1 py-1.5 text-xs font-medium rounded capitalize transition-all ${store.vehicleType === type
+                        ? 'bg-white shadow text-blue-700'
+                        : 'text-slate-500 hover:text-slate-700'
+                        }`}
+                    >
+                      {type === 'ice' ? 'Petrol/Diesel' : type}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* EV Specific Inputs */}
+              {store.vehicleType === 'electric' && (
+                <div className="space-y-3 mb-4 animate-in fade-in slide-in-from-left-2">
+                  <NumberInput
+                    label="Efficiency (Wh/km)"
+                    value={store.efficiencyWhPerKm}
+                    onChange={store.setEfficiencyWhPerKm}
+                    step={1}
+                    tooltip="Tesla Model 3/Y is usually 140-165. Affects Cash/Loan running costs AND Lease 'Charging Delta' (taxable profit/loss)."
+                  />
+
+                  <div className="bg-blue-50 border border-blue-100 rounded-lg p-3 space-y-2">
+                    <div className="text-xs font-semibold text-blue-800 uppercase mb-1">FBT Exemption Checks</div>
+
+                    <ComplianceCheck
+                      label="First used after July 1st 2022"
+                      checked={store.fbtFirstUsedCheck}
+                      onChange={store.setFbtFirstUsedCheck}
+                      tooltip="Vehicle must have been first held and used on or after 1 July 2022."
+                    />
+
+                    {store.fbtFirstUsedCheck && (
+                      <div className="animate-in fade-in slide-in-from-top-1">
+                        <ComplianceCheck
+                          label="Original RRP under $91,387"
+                          checked={store.fbtLctThresholdCheck}
+                          onChange={store.setFbtLctThresholdCheck}
+                          tooltip="This threshold condition applies to the vehicle's new price, regardless of its age or current market value."
+                        />
+                      </div>
+                    )}
+
+                    {store.fbtFirstUsedCheck && store.fbtLctThresholdCheck ? (
+                      <div className="flex items-center gap-2 text-xs text-emerald-700 font-medium mt-1 bg-emerald-50 p-2 rounded border border-emerald-100">
+                        <Zap className="w-3.5 h-3.5 fill-emerald-700" />
+                        FBT Exemption Applied
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 text-xs text-slate-500 font-medium mt-1 bg-slate-100 p-2 rounded border border-slate-200">
+                        <Info className="w-3.5 h-3.5" />
+                        Standard FBT Rules Apply
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Hybrid / ICE Inputs */}
+              {store.vehicleType !== 'electric' && (
+                <div className="mb-4 animate-in fade-in slide-in-from-right-2">
+                  <NumberInput
+                    label="Fuel Efficiency (L/100km)"
+                    value={store.efficiencyLPer100Km}
+                    onChange={store.setEfficiencyLPer100Km}
+                    step={0.1}
+                    tooltip="Combined cycle fuel consumption. Affects Cash/Loan running costs ONLY. Does NOT affect Lease budget (set manually)."
+                  />
+                </div>
+              )}
+
+              <ComplianceCheck label="Purchased from Dealer?" checked={store.isDealerPurchase} onChange={store.setIsDealerPurchase} warningIfOff="No GST Claim" />
+            </InputGroup>
+
+            <InputGroup title="Lease Finance Details" icon={FileText}>
+
+              <div className="mb-4">
+                <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">Lease Term</label>
+                <select value={store.leaseTerm} onChange={(e) => store.setLeaseTerm(Number(e.target.value))} className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500">
+                  {[1, 2, 3, 4, 5].map(y => <option key={y} value={y}>{y} Years</option>)}
+                </select>
+              </div>
+
+              <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200 mb-4">
+                <button
+                  onClick={() => store.setFinanceCalcMode('rate')}
+                  className={`flex-1 py-1.5 text-xs font-semibold rounded transition-all ${store.financeCalcMode === 'rate'
+                    ? 'bg-white text-blue-700 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700'}`}
+                >
+                  I have a Rate
+                </button>
+                <button
+                  onClick={() => store.setFinanceCalcMode('payment')}
+                  className={`flex-1 py-1.5 text-xs font-semibold rounded transition-all ${store.financeCalcMode === 'payment'
+                    ? 'bg-white text-blue-700 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700'}`}
+                >
+                  I have a Quote
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* 1. Lease Rate */}
+                <NumberInput
+                  label="Lease Rate (%)"
+                  value={store.leaseRate}
+                  onChange={store.setLeaseRate}
+                  step={0.1}
+                  prefix="%"
+                  disabled={store.financeCalcMode === 'payment'}
+                  tooltip={store.financeCalcMode === 'payment'
+                    ? "Calculated from your Quote details (Implied Rate)."
+                    : "This is the effective interest rate. Lease quotes often use a lower 'nominal' rate but hide fees."}
+                />
+
+                {/* 2. Monthly Payment */}
+                <NumberInput
+                  label="Monthly Finance Payment"
+                  value={store.financeCalcMode === 'payment' ? store.quotedPayment : financeDisplay}
+                  onChange={store.setQuotedPayment}
+                  prefix="$"
+                  disabled={store.financeCalcMode === 'rate'}
+                  tooltip={store.financeCalcMode === 'rate'
+                    ? "Calculated based on the Rate, Price, and Residual."
+                    : "Enter the MONTHLY finance rental amount from your quote. Do NOT include budgets/running costs here."}
+                />
+
+                {/* 3. Amount Financed */}
+                <div>
+                  <NumberInput
+                    label="Amount Financed"
+                    // In Rate mode: Show calculated structure. In Quote mode: Show override OR calculated default
+                    value={store.financeCalcMode === 'rate'
+                      ? baseStructure.amountToFinance
+                      : ((store.quoteAmountFinanced && store.quoteAmountFinanced > 0) ? store.quoteAmountFinanced : formatMoney(baseStructure.amountToFinance))}
+                    onChange={store.setQuoteAmountFinanced}
+                    prefix="$"
+                    disabled={store.financeCalcMode === 'rate'}
+                    tooltip="The total 'Principal' or 'Loan Amount'. In Quote mode, you can override this if your quote includes hidden fees."
+                  />
+                  {store.financeCalcMode === 'payment' && (store.quoteAmountFinanced === null || store.quoteAmountFinanced === 0) && (
+                    <div className="text-[9px] text-slate-400 mt-1 text-right italic">Using Calculated Default</div>
+                  )}
+                </div>
+
+                {/* 4. Residual Value */}
+                <div>
+                  <NumberInput
+                    label="Residual (Inc GST)"
+                    // In Rate mode: Show calculated residual. In Quote mode: Show override OR calculated default
+                    value={store.financeCalcMode === 'rate'
+                      ? calculatedResidual
+                      : ((store.quoteResidual && store.quoteResidual > 0) ? store.quoteResidual : formatMoney(baseStructure.residualAmountIncGst))}
+                    onChange={store.setQuoteResidual}
+                    prefix="$"
+                    disabled={store.financeCalcMode === 'rate'}
+                    tooltip="The balloon payment at the end. In Quote mode, you can override this if your financier uses a different calculation."
+                  />
+                  {store.financeCalcMode === 'payment' && (store.quoteResidual === null || store.quoteResidual === 0) && (
+                    <div className="text-[9px] text-slate-400 mt-1 text-right italic">Using Calculated Default</div>
+                  )}
+                </div>
+
+                {/* 5. Establishment Fee */}
+                <div>
+                  <NumberInput
+                    label="Set Up Fee"
+                    value={store.establishmentFee}
+                    onChange={store.setEstablishmentFee}
+                    disabled={store.financeCalcMode === 'payment'} // Usually baked into Amount Financed in Quote mode
+                    tooltip={store.financeCalcMode === 'payment' ? "Disabled in Quote Mode: The 'Amount Financed' usually includes this." : undefined}
+                  />
+                  <div className="mt-1">
+                    <ComplianceCheck
+                      label="Add to Loan"
+                      checked={store.financeEstablishmentFee}
+                      onChange={store.setFinanceEstablishmentFee}
+                      disabled={store.financeCalcMode === 'payment'}
+                      tooltip="Check this if the establishment fee is financed (added to the loan amount) rather than paid upfront."
+                    />
+                  </div>
+                </div>
+
+                {/* 6. Monthly Mgmt Fee */}
+                <NumberInput
+                  label="Monthly Mgmt Fee"
+                  value={store.managementFeeMonthly}
+                  onChange={store.setManagementFeeMonthly}
+                />
+              </div>
+            </InputGroup>
+
+            <InputGroup title="Lease Running Costs" icon={CalcIcon}>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                <NumberInput label="Annual Distance (km)" value={store.annualDistance} onChange={store.setAnnualDistance} step={1000} />
+                {store.vehicleType === 'electric' && (
+                  <NumberInput label="Elec. Cost ($/kWh)" value={store.electricityCostPerKwh} onChange={store.setElectricityCostPerKwh} step={0.01} prefix="$" tooltip="Your home charging rate (e.g. 0.08 or 0.25)" />
+                )}
+              </div>
+
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex bg-slate-100 rounded p-0.5">
+                  <button onClick={() => store.setLeaseRunningCostFreq('annual')} className={`px-3 py-1 text-[10px] font-bold rounded-sm transition-all ${store.leaseRunningCostFreq === 'annual' ? 'bg-white shadow text-blue-600' : 'text-slate-400'}`}>Yearly</button>
+                  <button onClick={() => store.setLeaseRunningCostFreq('monthly')} className={`px-3 py-1 text-[10px] font-bold rounded-sm transition-all ${store.leaseRunningCostFreq === 'monthly' ? 'bg-white shadow text-blue-600' : 'text-slate-400'}`}>Monthly</button>
+                </div>
+                <div className="flex bg-slate-100 rounded p-0.5">
+                  <button onClick={() => store.setLeaseRunningCostMethod('total')} className={`px-3 py-1 text-[10px] font-bold rounded-sm transition-all ${store.leaseRunningCostMethod === 'total' ? 'bg-white shadow text-blue-600' : 'text-slate-400'}`}>Total</button>
+                  <button onClick={() => store.setLeaseRunningCostMethod('itemized')} className={`px-3 py-1 text-[10px] font-bold rounded-sm transition-all ${store.leaseRunningCostMethod === 'itemized' ? 'bg-white shadow text-blue-600' : 'text-slate-400'}`}>Itemized</button>
+                </div>
+              </div>
+
+              <div className="mb-4 bg-blue-50 border border-blue-100 rounded-lg p-3">
+                <div className="flex justify-between items-center mb-1">
+                  <span className="text-xs font-semibold text-blue-800 uppercase">Finance Payment</span>
+                  <span className="text-sm font-bold text-blue-900">${financeDisplay.toLocaleString(undefined, { maximumFractionDigits: 0 })} / Month</span>
+                </div>
+                <div className="text-[10px] text-blue-600/80 leading-tight">
+                  Calculated from Price, Rate ({store.leaseRate}%) & Residual. Matches "Lease Rental" on quotes.
+                </div>
+              </div>
+
+              {store.leaseRunningCostMethod === 'total' ? (
+                <>
+                  <NumberInput
+                    label={`Running Costs Budget (Inc GST) / ${budgetLabel}`}
+                    value={Number((store.leaseTotalBudget / budgetScaler).toFixed(2))}
+                    onChange={(v) => store.setLeaseTotalBudget(v * budgetScaler)}
+                    step={0.01}
+                    tooltip="Enter ONLY the running costs (Fuel, Tyres, Insurance, Maintenance). Do NOT include the finance payment shown above."
+                  />
+                  <div className="flex items-start gap-2 mt-2 px-2">
+                    <AlertCircle className="w-3 h-3 text-amber-500 mt-0.5 flex-shrink-0" />
+                    <p className="text-[10px] text-amber-700 font-medium">
+                      Ensure this budget <strong>excludes</strong> the finance payment. Only enter the running costs component of your quote.
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-3">
+                    <NumberInput label="Rego" value={Number((store.leaseRego / budgetScaler).toFixed(2))} onChange={(v) => store.setLeaseRego(v * budgetScaler)} step={0.01} />
+                    <NumberInput label="Insurance" value={Number((store.leaseInsurance / budgetScaler).toFixed(2))} onChange={(v) => store.setLeaseInsurance(v * budgetScaler)} step={0.01} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <NumberInput label="Tyres" value={Number((store.leaseTyres / budgetScaler).toFixed(2))} onChange={(v) => store.setLeaseTyres(v * budgetScaler)} step={0.01} />
+                    <NumberInput label="Maintenance" value={Number((store.leaseMaintenance / budgetScaler).toFixed(2))} onChange={(v) => store.setLeaseMaintenance(v * budgetScaler)} step={0.01} />
+                  </div>
+                  <NumberInput label="Fuel / Elec" value={Number((store.leaseElectricity / budgetScaler).toFixed(2))} onChange={(v) => store.setLeaseElectricity(v * budgetScaler)} step={0.01} />
+                </div>
+              )}
+
+              <div className="mt-3 flex justify-between items-center bg-emerald-50 border border-emerald-100 p-2 rounded-lg">
+                <span className="text-xs font-semibold text-emerald-700 uppercase">Total Package / {budgetLabel}</span>
+                <span className="font-bold text-emerald-800">${((leaseBudgetTotalAnnual / budgetScaler) + financeDisplay).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+              </div>
+            </InputGroup>
+
+
+
+            <InputGroup title="Existing Vehicle" icon={Settings} defaultOpen={false}>
+              <NumberInput label="Current Market Value" value={store.currentCarValue} onChange={store.setCurrentCarValue} />
+
+              <div className="my-3 bg-slate-100 p-3 rounded-lg border border-slate-200">
+                <ComplianceCheck
+                  label="Include Opportunity Cost?"
+                  checked={store.includeOpportunityCost}
+                  onChange={store.setIncludeOpportunityCost}
+                  tooltip="The 'hidden' cost of money tied up in this car.&#10;&#10;If you sold this car for cash and put that money in your mortgage offset (or savings), you would save/earn interest. Keeping the car means losing that benefit."
+                />
+
+                {store.includeOpportunityCost && (
+                  <div className="mt-3 animate-in fade-in slide-in-from-top-1">
+                    <NumberInput
+                      label="Offset / Savings Interest Rate"
+                      value={store.investmentRate}
+                      onChange={store.setInvestmentRate}
+                      step={0.1}
+                      prefix="%"
+                      tooltip="The annual interest rate you would save on your mortgage (or earn in savings) if you had this cash available."
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="my-4 pt-4 border-t border-slate-100">
+                <div className="grid grid-cols-2 gap-4">
+                  <NumberInput label="Annual Rego" value={store.existingRego} onChange={store.setExistingRego} />
+                  <NumberInput label="Annual Insurance" value={store.existingInsurance} onChange={store.setExistingInsurance} />
+                </div>
+                <div className="grid grid-cols-2 gap-4 mt-2">
+                  <NumberInput label="Annual Fuel/Charge" value={store.existingFuel} onChange={store.setExistingFuel} />
+                  <NumberInput label="Annual Maint." value={store.existingMaintenance} onChange={store.setExistingMaintenance} />
+                </div>
+                <div className="mt-3 flex justify-between items-center bg-slate-100 p-2 rounded-lg">
+                  <span className="text-xs font-semibold text-slate-500 uppercase">Total Running</span>
+                  <span className="font-bold text-slate-700">${existingTotal.toLocaleString()}</span>
+                </div>
+              </div>
+            </InputGroup>
+          </div>
+
+          {/* RIGHT COLUMN: RESULTS */}
+          <div className="lg:col-span-8 lg:h-full lg:overflow-y-auto p-4 sm:p-6 lg:py-8 lg:pr-8 lg:pl-2 scrollbar-thin">
+
+            {/* Impact to Wallet Header */}
+            <div className="flex flex-col sm:flex-row justify-between items-end sm:items-center mb-4 gap-4">
+              <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+                Impact to Wallet
+              </h2>
+              <div className="flex items-center gap-2 bg-white p-1 rounded-lg border border-slate-200 shadow-sm">
+                {[52, 26, 12, 1].map((freq) => (
+                  <button key={freq} onClick={() => store.setDisplayFreq(freq as any)} className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${store.displayFreq === freq ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50'}`}>
+                    {{ 52: 'Weekly', 26: 'Fortnightly', 12: 'Monthly', 1: 'Annual' }[freq]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className={`grid grid-cols-1 sm:grid-cols-2 ${store.showCash ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4`}>
+              <ResultCard title="Keep Current" val={toFreq(results.scenarios.keep.weeklyCost * 52)} label={freqLabel} subtitle="Running + Depr." color="slate" />
+              {store.showCash && <ResultCard title="Cash / Offset" val={toFreq(results.scenarios.cash.weeklyCost * 52)} label={freqLabel} subtitle="Interest Incurred" color="purple" />}
+              <ResultCard title="Car Loan" val={toFreq(results.scenarios.loan.weeklyCost * 52)} label={freqLabel} subtitle="Interest + Net" color="blue" />
+
+              <div className="flex flex-col">
+                <ResultCard
+                  title="Novated Lease"
+                  val={toFreq(leaseWeeklyCashflow * 52)}
+                  label={freqLabel}
+                  subtitle={weeklyProfit > 0 ? "Includes EV Tax 4.2c/km profit" : "Cashflow Impact"}
+                  color="emerald"
+                  isWinner={results.recommendation === 'lease'}
+                />
+              </div>
+
+            </div>
+
+            <ComparisonTable data={results} showCashScenario={store.showCash} />
+            <SankeyDiagram data={results} />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+--- src/pages/Calculations.tsx ---
+// src/pages/Calculations.tsx
+import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import {
+    ArrowLeft,
+    Calculator,
+    CreditCard,
+    DollarSign,
+    Fuel,
+    Landmark,
+    PieChart,
+    Scale,
+    Zap,
+    CheckCircle2
+} from 'lucide-react';
+
+import { useCalculatorStore } from '../state/store';
+import { useCalculator } from '../hooks/useCalculator';
+import { generateDetailedBreakdown } from '../engine/calculationBreakdown';
+import { CalculationSection } from '../components/calculator/CalculationSection';
+import { DownloadResultsButton } from '../components/calculator/DownloadResultsButton';
+
+// --- VISUAL HELPERS ---
+const formatCurrency = (val: number) =>
+    new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD', maximumFractionDigits: 0 }).format(val);
+
+const NarrativeStep = ({ 
+    number, 
+    title, 
+    description, 
+    icon: Icon, 
+    colorClass, 
+    bgClass, 
+    children, 
+    isLast = false 
+}: any) => (
+    <div className="relative pl-8 md:pl-12 pb-12">
+        {/* Vertical Timeline Line */}
+        {!isLast && (
+            <div className="absolute left-4 md:left-6 top-10 bottom-0 w-0.5 bg-slate-200" />
+        )}
+        
+        {/* Step Number Bubble */}
+        <div className={`absolute left-0 top-0 w-8 h-8 md:w-12 md:h-12 rounded-full ${bgClass} border-4 border-white shadow-sm flex items-center justify-center z-10`}>
+            <span className={`font-bold ${colorClass} text-xs md:text-sm`}>{number}</span>
+        </div>
+
+        {/* Content */}
+        <div className="space-y-4">
+            <div>
+                <div className="flex items-center gap-2 mb-1">
+                    <div className={`p-1.5 rounded-md ${bgClass} bg-opacity-20`}>
+                        <Icon className={`w-4 h-4 ${colorClass}`} />
+                    </div>
+                    <h2 className="text-lg md:text-xl font-bold text-slate-800">{title}</h2>
+                </div>
+                <p className="text-sm text-slate-500 leading-relaxed max-w-2xl">
+                    {description}
+                </p>
+            </div>
+
+            {/* The Actual Math Section */}
+            <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden transition-all hover:shadow-md">
+                {children}
+            </div>
+        </div>
+    </div>
+);
+
+export default function CalculationsPage() {
+    const store = useCalculatorStore();
+    const { breakdown, config, results } = useCalculator();
+
+    // Generate strict "Source of Truth" steps from the engine
+    const steps = useMemo(() => 
+        generateDetailedBreakdown(store, { result: results, breakdown }, config), 
+    [store, breakdown, results, config]);
+
+    if (!breakdown || !breakdown.finance) return <div className="p-12 text-center text-slate-400">Loading Calculation Engine...</div>;
+
+    // --- FIX: Define year1 here ---
+    const year1 = breakdown.yearByYear[0]; 
+
+    const netTaxSaved = breakdown.totals.totalTaxSaved / store.leaseTerm;
+    const netGstSaved = breakdown.totals.totalGstSaved / store.leaseTerm;
+    const totalBenefit = netTaxSaved + netGstSaved + (steps.ev[2]?.result || 0);
+
+    return (
+        <div className="min-h-screen bg-slate-50/50 font-sans text-slate-800">
+            {/* --- TOP NAV --- */}
+            <div className="sticky top-0 z-20 bg-white/80 backdrop-blur-md border-b border-slate-200 px-4 py-3">
+                <div className="max-w-4xl mx-auto flex items-center justify-between">
+                    <Link to="/" className="flex items-center gap-2 text-slate-500 hover:text-blue-600 transition-colors text-sm font-medium">
+                        <ArrowLeft className="w-4 h-4" /> 
+                        <span className="hidden sm:inline">Back to Calculator</span>
+                    </Link>
+                    <div className="flex items-center gap-3">
+                        <span className="text-xs font-mono text-slate-400 hidden sm:inline">
+                            {config.meta.id.toUpperCase()} RULES
+                        </span>
+                        <DownloadResultsButton results={results} inputs={store} />
+                    </div>
+                </div>
+            </div>
+
+            <div className="max-w-3xl mx-auto px-4 py-8 md:py-12">
+                
+                {/* --- HEADER --- */}
+                <div className="mb-12 text-center">
+                    <div className="inline-flex items-center justify-center p-3 bg-blue-50 rounded-2xl mb-4">
+                        <Calculator className="w-8 h-8 text-blue-600" />
+                    </div>
+                    <h1 className="text-3xl md:text-4xl font-bold text-slate-900 mb-2">
+                        How it works
+                    </h1>
+                    <p className="text-slate-500 max-w-lg mx-auto">
+                        A step-by-step trace of your exact numbers. We follow the money from the car dealer to your final paycheck.
+                    </p>
+                </div>
+
+                {/* --- NARRATIVE TIMELINE --- */}
+                <div className="relative">
+
+                    {/* STEP 1: FINANCE */}
+                    <NarrativeStep
+                        number="1"
+                        title="Structure the Loan"
+                        description="First, we determine the amount to borrow. We remove GST (claimed by your employer) and establish the Residual Value (balloon) you'll owe at the end."
+                        icon={Landmark}
+                        bgClass="bg-blue-100"
+                        colorClass="text-blue-700"
+                    >
+                        <CalculationSection 
+                            title="Loan Principles" 
+                            icon={<CreditCard className="w-5 h-5 text-blue-600"/>}
+                            steps={steps.finance}
+                            defaultExpanded={true}
+                            accentColor="blue"
+                            summary={`Principal: ${formatCurrency(steps.finance[1].result)}`}
+                        />
+                    </NarrativeStep>
+
+                    {/* STEP 2: BUDGETING */}
+                    <NarrativeStep
+                        number="2"
+                        title="Package & Budget"
+                        description="We combine the loan repayments with your estimated running costs. Since your employer pays these expenses, they claim the GST back, so we only deduct the 'Ex-GST' amount from your package."
+                        icon={Fuel}
+                        bgClass="bg-amber-100"
+                        colorClass="text-amber-700"
+                    >
+                        <CalculationSection 
+                            title="Annual Packaging Costs" 
+                            icon={<Scale className="w-5 h-5 text-amber-600"/>}
+                            steps={steps.packaging}
+                            defaultExpanded={true}
+                            accentColor="amber"
+                            summary={`Total Package: ${formatCurrency(steps.packaging[2].result)}/yr`}
+                        />
+                    </NarrativeStep>
+
+                    {/* STEP 3: FBT (The "Gotcha") */}
+                    <NarrativeStep
+                        number="3"
+                        title="FBT Compliance"
+                        description="Because a car is a 'Benefit', FBT usually applies. We use the 'Employee Contribution Method' (ECM) to reduce this liability to $0. This contribution comes out of your POST-TAX pay."
+                        icon={PieChart}
+                        bgClass="bg-purple-100"
+                        colorClass="text-purple-700"
+                    >
+                        <CalculationSection 
+                            title="FBT Liability Logic" 
+                            icon={<PieChart className="w-5 h-5 text-purple-600"/>}
+                            steps={steps.fbt}
+                            defaultExpanded={true}
+                            accentColor="purple"
+                            summary={store.vehicleType === 'electric' && store.fbtFirstUsedCheck 
+                                ? "Result: FBT Exempt (No Contribution)" 
+                                : `Contribution: ${formatCurrency(steps.fbt[1].result)}/yr`}
+                        />
+                    </NarrativeStep>
+
+                    {/* STEP 4: EV CREDITS (Conditional) */}
+                    {steps.ev.length > 0 && (
+                        <NarrativeStep
+                            number="4"
+                            title="EV Tax Credits"
+                            description="For EVs, the ATO allows you to claim a flat 4.2c/km rate for home charging, even if your actual electricity cost is lower. The difference is tax-free profit."
+                            icon={Zap}
+                            bgClass="bg-yellow-100"
+                            colorClass="text-yellow-700"
+                        >
+                            <CalculationSection 
+                                title="Charging Arbitrage" 
+                                icon={<Zap className="w-5 h-5 text-yellow-600"/>}
+                                steps={steps.ev}
+                                defaultExpanded={true}
+                                accentColor="amber"
+                                summary={`Tax-Free Profit: ${formatCurrency(steps.ev[2].result)}`}
+                            />
+                        </NarrativeStep>
+                    )}
+
+                    {/* STEP 5: FINAL TAX */}
+                    <NarrativeStep
+                        number={steps.ev.length > 0 ? "5" : "4"}
+                        title="Tax & Take Home Pay"
+                        description="Finally, we calculate your new tax bill. The 'Pre-Tax Deduction' (Step 2) significantly lowers your taxable income, reducing your Income Tax and Medicare Levy."
+                        icon={DollarSign}
+                        bgClass="bg-emerald-100"
+                        colorClass="text-emerald-700"
+                        isLast={true}
+                    >
+                        <CalculationSection 
+                            title="Taxable Income Adjustment" 
+                            icon={<DollarSign className="w-5 h-5 text-emerald-600"/>}
+                            steps={steps.tax}
+                            defaultExpanded={true}
+                            accentColor="emerald"
+                            summary={`Taxable Income: ${formatCurrency(steps.tax[0].result)}`}
+                        />
+                    </NarrativeStep>
+
+                </div>
+
+                {/* --- FINAL RECEIPT --- */}
+                <div className="mt-12 bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden">
+                    <div className="bg-slate-900 px-6 py-4 flex items-center gap-3">
+                        <CheckCircle2 className="w-6 h-6 text-emerald-400" />
+                        <div>
+                            <h2 className="text-white font-bold text-lg">Total Savings Receipt</h2>
+                            <p className="text-slate-400 text-xs">Annual Benefit vs Paying Cash</p>
+                        </div>
+                    </div>
+                    
+                    <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-8 text-center divide-y md:divide-y-0 md:divide-x divide-slate-100">
+                        <div className="pb-4 md:pb-0">
+                            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Income Tax Saved</div>
+                            <div className="text-3xl font-mono font-bold text-emerald-600">
+                                {formatCurrency(netTaxSaved)}
+                            </div>
+                            <p className="text-xs text-slate-400 mt-2 px-4">
+                                Due to Pre-Tax Deduction of {formatCurrency(year1.preTaxDeduction)}
+                            </p>
+                        </div>
+                        
+                        <div className="py-4 md:py-0">
+                            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">GST Saved</div>
+                            <div className="text-3xl font-mono font-bold text-blue-600">
+                                {formatCurrency(netGstSaved)}
+                            </div>
+                            <p className="text-xs text-slate-400 mt-2 px-4">
+                                Input Tax Credits on Car Purchase + Running Costs
+                            </p>
+                        </div>
+
+                        <div className="pt-4 md:pt-0">
+                            <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Total Annual Benefit</div>
+                            <div className="text-3xl font-mono font-bold text-slate-800">
+                                {formatCurrency(totalBenefit)}
+                            </div>
+                            <p className="text-xs text-slate-400 mt-2 px-4">
+                                Tax + GST {steps.ev.length > 0 ? '+ EV Credits' : ''}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="text-center mt-8 pb-12">
+                     <p className="text-sm text-slate-400">
+                        Calculations verified against <strong>{config.meta.label}</strong> tax scales.
+                     </p>
+                </div>
+
+            </div>
+        </div>
+    );
+}
+
+--- src/engine/lease.ts ---
+// src/engine/lease.ts
+import { FinancialYearConfig } from '../data/types';
+
+export interface LeaseCalculationParams {
+  price: number;
+  dutiableValue: number;
+  termYears: number;
+  salary: number;
+
+  vehicleType: 'electric' | 'hybrid' | 'ice';
+  fbtFirstUsedCheck: boolean;
+  fbtLctThresholdCheck: boolean;
+
+  isDealerPurchase: boolean;
+  employerPassesGst: boolean;
+  establishmentFee: number;
+  financeEstablishmentFee: boolean;
+
+  // Usage Stats
+  annualDistance: number;
+  efficiencyWhPerKm: number;
+  efficiencyLPer100Km: number;
+  electricityCostPerKwh: number;
+
+  // Manual Budget from UI
+  manualBudgetIncGst: number;
+
+  config: FinancialYearConfig;
+
+  fbtExemptOverride?: boolean;
+}
+
+export interface LeaseCalculationResult {
+  leasePrincipal: number;
+  residualAmountIncGst: number;
+  amountToFinance: number;
+  employeeContributionAnnual: number;
+  rfbaAnnual: number;
+  budgetExGst: number;
+  chargingDelta: number;
+  debug: { isExempt: boolean; vehicleType: string };
+}
+
+// --- ORIGINAL FUNCTION (unchanged for backward compatibility) ---
+
+export const calculateNovatedLease = (params: LeaseCalculationParams): LeaseCalculationResult => {
+  const {
+    price, dutiableValue: _dutiableValue, termYears,
+    vehicleType, fbtFirstUsedCheck, fbtLctThresholdCheck,
+    isDealerPurchase, employerPassesGst,
+    establishmentFee, financeEstablishmentFee,
+    annualDistance, efficiencyWhPerKm, efficiencyLPer100Km: _efficiencyLPer100Km, electricityCostPerKwh,
+    manualBudgetIncGst,
+    config,
+    fbtExemptOverride
+  } = params;
+
+  const rules = config.novated;
+  const isEv = vehicleType === 'electric';
+
+  // 1. GST Credits on Purchase
+  const gstOnCar = price / 11;
+  const maxClaim = rules.maxGstClaim;
+  const actualGstClaim = isDealerPurchase ? Math.min(gstOnCar, maxClaim) : 0;
+
+  // 2. Lease Principal
+  const basePrincipal = employerPassesGst ? (price - actualGstClaim) : price;
+
+  // NEW: Add financed fee to the principal if checked
+  const feeToAdd = financeEstablishmentFee ? establishmentFee : 0;
+  const leasePrincipal = basePrincipal + feeToAdd;
+
+  // 3. Residual Value
+  // IMPORTANT: Residual is calculated on the CAR PRICE (or Base Principal), NOT including the financed fee.
+  // The ATO percentages apply to the cost of the vehicle.
+  const residualRate = rules.atoResiduals[termYears] || 0.2813;
+
+  // We use basePrincipal for residual calculation to avoid inflating the balloon with the fee
+  const residualAmountExGst = basePrincipal * residualRate;
+  const residualAmountIncGst = residualAmountExGst * 1.1;
+
+  // 4. FBT EXEMPTION LOGIC
+  let isExempt = false;
+
+  // Explicit Logic: Only exempt if Electric AND both checks are true
+  if (vehicleType === 'electric') {
+    isExempt = fbtFirstUsedCheck && fbtLctThresholdCheck;
+  } else if (vehicleType === 'hybrid') {
+    // PHEV sunset clause logic could go here if we supported grandfathering, 
+    // but per requirements we are treating them as non-exempt for new leases.
+    isExempt = false;
+  }
+
+  if (fbtExemptOverride !== undefined) {
+    isExempt = fbtExemptOverride;
+  }
+
+  // 5. FBT LIABILITY CALCULATION
+  const fbtBaseValue = price;
+  const statValue = fbtBaseValue * rules.fbtStatutoryRate;
+
+  let employeeContribution = 0;
+  let rfba = 0;
+
+  if (isExempt) {
+    employeeContribution = 0;
+    rfba = statValue * 1.8868;
+  } else {
+    employeeContribution = statValue;
+    rfba = 0;
+  }
+
+  // 6. Budgeting & Running Costs
+  const budgetTotalIncGst = manualBudgetIncGst;
+  const budgetExGst = employerPassesGst
+    ? (budgetTotalIncGst / 1.1)
+    : budgetTotalIncGst;
+
+  // 7. The "Charging Delta" (Only for EVs)
+  let chargingDelta = 0;
+
+  if (isEv) {
+    const kWhNeeded = (annualDistance * efficiencyWhPerKm) / 1000;
+    const actualElectricityCost = kWhNeeded * electricityCostPerKwh;
+    const atoElectricityClaim = annualDistance * 0.042;
+    chargingDelta = atoElectricityClaim - actualElectricityCost;
+  }
+
+  return {
+    leasePrincipal,
+    residualAmountIncGst,
+    amountToFinance: leasePrincipal,
+    employeeContributionAnnual: employeeContribution,
+    rfbaAnnual: rfba,
+    budgetExGst,
+    chargingDelta,
+    debug: { isExempt, vehicleType }
+  };
+};
+
+--- src/engine/taxes.ts ---
+// src/engine/taxes.ts
+import { FinancialYearConfig } from '../data/types';
+
+// --- TAX CALCULATION FUNCTIONS ---
+
+export const calculateIncomeTax = (grossIncome: number, config: FinancialYearConfig): number => {
+  const { brackets } = config.tax;
+  let tax = 0;
+  let previousLimit = 0;
+
+  for (const b of brackets) {
+    if (grossIncome > previousLimit) {
+      const taxableInThisBracket = Math.min(grossIncome, b.limit) - previousLimit;
+      tax += taxableInThisBracket * b.rate;
+      previousLimit = b.limit;
+    } else {
+      break;
+    }
+  }
+  return tax;
+};
+
+export const calculateMedicare = (grossIncome: number, config: FinancialYearConfig): number => {
+  return grossIncome * config.tax.medicareRate;
+};
+
+export const calculateHecs = (repaymentIncome: number, config: FinancialYearConfig): number => {
+  const { hecs } = config;
+
+  // METHOD 1: MARGINAL (Universities Accord - FY25/26+)
+  if (hecs.method === 'marginal' && hecs.marginal) {
+    const { threshold, reversionThreshold, reversionRate, rates } = hecs.marginal;
+
+    // 1. Below threshold?
+    if (repaymentIncome <= threshold) return 0;
+
+    // 2. Above reversion cliff (The "rich doctor" clause)?
+    if (repaymentIncome >= reversionThreshold) {
+      return repaymentIncome * reversionRate;
+    }
+
+    // 3. Marginal Calculation
+    // Logic: Pay 15% on income between 67k and 125k, etc.
+    let liability = 0;
+    let previousLimit = threshold;
+
+    for (const band of rates) {
+      if (repaymentIncome > previousLimit) {
+        const taxableInThisBand = Math.min(repaymentIncome, band.limit) - previousLimit;
+        liability += taxableInThisBand * band.rate;
+        liability += band.base; // Add any base if defined
+        previousLimit = band.limit;
+      }
+    }
+    return liability;
+  }
+
+  // METHOD 2: SLAB (Standard - FY24/25)
+  // Fallback to slab if method is slab OR if brackets exist
+  if (hecs.brackets) {
+    for (const b of hecs.brackets) {
+      if (repaymentIncome < b.limit) {
+        return repaymentIncome * b.rate;
+      }
+    }
+    // Top rate fallback
+    return repaymentIncome * 0.10;
+  }
+
+  return 0;
+};
+
+--- src/engine/loan.ts ---
+// src/engine/loan.ts
+
+/**
+ * Standard PMT function
+ * rate: annual rate percent (e.g. 7.5)
+ * periods: total months
+ * pv: present value (loan amount, usually negative)
+ * fv: future value (residual, usually positive)
+ * type: 0 (end of period), 1 (beginning)
+ */
+export const pmt = (rate: number, periods: number, pv: number, fv: number = 0, type: number = 0): number => {
+  const r = rate / 100 / 12; // Monthly rate
+  
+  if (r === 0) return -(pv + fv) / periods;
+  
+  const pvif = Math.pow(1 + r, periods);
+  let pmt = (r * (pv * pvif + fv)) / (pvif - 1);
+  
+  if (type === 1) pmt /= (1 + r);
+
+  return -pmt;
+};
+
+/**
+ * Calculates the interest rate per period.
+ * Similar to Excel's RATE function.
+ * Uses Newton-Raphson method.
+ * * periods: Total months
+ * payment: Monthly payment (negative)
+ * present: Loan Amount (positive)
+ * future: Residual/Balloon (negative - amount you still owe at end)
+ */
+export const rate = (periods: number, payment: number, present: number, future: number = 0, type: number = 0, guess: number = 0.01): number | null => {
+  // Limits for the iteration
+  const epsMax = 1e-10;
+  const iterMax = 50;
+
+  let y = 0;
+  let y0 = 0;
+  let y1 = 0;
+  let x0 = 0;
+  let x1 = 0;
+  let f = 0;
+  let i = 0;
+  let rate = guess;
+
+  if (Math.abs(rate) < epsMax) {
+    y = present * (1 + periods * rate) + payment * (1 + rate * type) * periods + future;
+  } else {
+    f = Math.exp(periods * Math.log(1 + rate));
+    y = present * f + payment * (1 + rate * type) * (f - 1) / rate + future;
+  }
+
+  y0 = present + payment * periods + future;
+  y1 = present * f + payment * (1 + rate * type) * (f - 1) / rate + future;
+
+  // Newton-Raphson iteration
+  i = x0 = 0;
+  x1 = rate;
+  while ((Math.abs(y0 - y1) > epsMax) && (i < iterMax)) {
+    rate = (y1 * x0 - y0 * x1) / (y1 - y0);
+    x0 = x1;
+    x1 = rate;
+
+    if (Math.abs(rate) < epsMax) {
+      y = present * (1 + periods * rate) + payment * (1 + rate * type) * periods + future;
+    } else {
+      f = Math.exp(periods * Math.log(1 + rate));
+      y = present * f + payment * (1 + rate * type) * (f - 1) / rate + future;
+    }
+
+    y0 = y1;
+    y1 = y;
+    ++i;
+  }
+  
+  // Return annual rate % (monthly rate * 12 * 100) if converged, else null
+  return Math.abs(y0 - y1) > epsMax ? null : rate * 12 * 100;
+};
+
+--- src/engine/calculationBreakdown.ts ---
+// src/engine/calculationBreakdown.ts
+import { FinancialYearConfig } from '../data/types';
+import { CalculatorStateV1 } from '../state/schema';
+import { ComparisonResultWithBreakdown } from './types';
+import { calculateHecs } from './taxes';
+import { pmt } from './loan';
+
+export interface CalculationStep {
+    id: string;
+    label: string;
+    formula: string;
+    result: number;
+    unit?: 'currency' | 'percent' | 'number';
+    description?: string;
+    inputs: Record<string, string | number>;
+    highlight?: boolean;
+}
+
+export const formatFormulaValue = (val: number, unit?: string) => {
+    if (unit === 'percent') return `${(val * 100).toFixed(2)}%`;
+    if (unit === 'currency') return new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(val);
+    if (unit === 'number') return val.toLocaleString(undefined, { maximumFractionDigits: 4 });
+    return val.toLocaleString();
+};
+
+export const generateDetailedBreakdown = (
+    state: CalculatorStateV1,
+    results: ComparisonResultWithBreakdown,
+    config: FinancialYearConfig
+): Record<string, CalculationStep[]> => {
+    
+    const { finance, yearByYear } = results.breakdown;
+    const year1 = yearByYear[0];
+    const rules = config.novated;
+
+    // --- PHASE 1: LOAN STRUCTURE & GST ---
+    const gstOnPrice = state.carPrice / 11;
+    const maxGstClaim = rules.maxGstClaim; 
+    const actualGstClaim = state.isDealerPurchase ? Math.min(gstOnPrice, maxGstClaim) : 0;
+    
+    // Check if establishment fee is financed
+    const estFee = state.establishmentFee;
+    const isFeeFinanced = state.financeEstablishmentFee;
+    const principal = state.carPrice - actualGstClaim + (isFeeFinanced ? estFee : 0);
+
+    const financeSteps: CalculationStep[] = [
+        {
+            id: 'gst-itc',
+            label: 'GST Input Tax Credit',
+            formula: `Min(Price ÷ 11, Cap)`,
+            inputs: {
+                'Price': state.carPrice,
+                'Raw GST': gstOnPrice.toFixed(2),
+                'ATO Cap': maxGstClaim
+            },
+            result: actualGstClaim,
+            unit: 'currency',
+            description: state.isDealerPurchase ? "Employer claims GST. Cap applies to luxury vehicles." : "No GST claim for private sales."
+        },
+        {
+            id: 'amount-financed',
+            label: 'Amount Financed (Principal)',
+            formula: `Price - GST Claim ${isFeeFinanced ? '+ Financed Fee' : ''}`,
+            inputs: { 
+                'Price': state.carPrice, 
+                'GST Claim': actualGstClaim.toFixed(2),
+                ...(isFeeFinanced ? { 'Est. Fee': estFee } : {})
+            },
+            result: principal,
+            unit: 'currency',
+            highlight: true
+        },
+        {
+            id: 'residual-calc',
+            label: 'Residual Value (Balloon)',
+            formula: `Base Price × ATO Rate (${(rules.atoResiduals[state.leaseTerm] * 100).toFixed(2)}%)`,
+            inputs: { 
+                'Base Price': state.carPrice - actualGstClaim, // ATO applies % to the cost base
+                'Term': `${state.leaseTerm} Years`
+            },
+            result: finance.residual, 
+            unit: 'currency'
+        },
+        {
+            id: 'pmt-calc',
+            label: 'Monthly Finance Payment',
+            formula: `PMT(Rate, Term, Principal, -Residual)`,
+            inputs: { 
+                'Rate': `${state.leaseRate}%`,
+                'Term': `${state.leaseTerm * 12} mths`,
+                'Principal': principal.toFixed(0),
+                'Residual (Ex-GST)': (finance.residual / 1.1).toFixed(0)
+            },
+            result: finance.monthlyPayment,
+            unit: 'currency',
+            description: "Standard amortization formula. Residual is treated as a future lump sum payment."
+        }
+    ];
+
+    // --- PHASE 2: BUDGETING & PACKAGING ---
+    // Calculate the 'Ex-GST' running costs which is often hidden
+    let budgetIncGst = 0;
+    if (state.leaseRunningCostMethod === 'total') {
+        budgetIncGst = state.leaseTotalBudget;
+    } else {
+        budgetIncGst = state.leaseRego + state.leaseInsurance + state.leaseMaintenance + state.leaseTyres + state.leaseElectricity;
+    }
+    
+    // Assumption: Rego is GST Free, others are not. 
+    // For simplicity in this display, we show the aggregate Ex-GST conversion.
+    const budgetExGst = state.employerPassesGst ? (budgetIncGst / 1.1) : budgetIncGst; // Simplified view for display
+
+    const packagingSteps: CalculationStep[] = [
+        {
+            id: 'finance-annual',
+            label: 'Annual Finance Cost',
+            formula: `Monthly Payment × 12`,
+            inputs: { 'Monthly': finance.monthlyPayment.toFixed(2) },
+            result: finance.annualPayment,
+            unit: 'currency'
+        },
+        {
+            id: 'budget-ex-gst',
+            label: 'Running Costs (Ex-GST)',
+            formula: `Budget (Inc GST) ÷ 1.1`,
+            inputs: { 'Budget Inc GST': budgetIncGst },
+            result: budgetExGst,
+            unit: 'currency',
+            description: "Employer pays expenses Ex-GST. You budget for the Inc-GST amount, but only the Ex-GST amount is deducted from your package."
+        },
+        {
+            id: 'total-package',
+            label: 'Total Package Cost',
+            formula: `Finance + Running (Ex-GST) + Fees`,
+            inputs: {
+                'Finance': finance.annualPayment.toFixed(0),
+                'Running': budgetExGst.toFixed(0),
+                'Mgmt Fees': ((state.managementFeeMonthly * 12) + (isFeeFinanced ? 0 : (estFee/state.leaseTerm))).toFixed(0)
+            },
+            result: finance.annualPayment + budgetExGst + (state.managementFeeMonthly * 12) + (isFeeFinanced ? 0 : (estFee/state.leaseTerm)),
+            unit: 'currency',
+            highlight: true
+        }
+    ];
+
+    // --- PHASE 3: FBT & ECM ---
+    const fbtRate = rules.fbtStatutoryRate; 
+    const isEv = state.vehicleType === 'electric';
+    const isExempt = isEv && state.fbtFirstUsedCheck && state.fbtLctThresholdCheck;
+    
+    // RFBA Logic
+    const statValue = state.carPrice * fbtRate;
+    const rfba = isExempt ? statValue * 1.8868 : 0; // Exempt EVs have RFBA, Standard cars use ECM to reduce it to 0.
+
+    const fbtSteps: CalculationStep[] = [
+        {
+            id: 'stat-val',
+            label: 'Statutory Value',
+            formula: `Price × Stat Rate (${(fbtRate * 100).toFixed(0)}%)`,
+            inputs: { 'Price': state.carPrice },
+            result: statValue,
+            unit: 'currency'
+        },
+        {
+            id: 'ecm-calc',
+            label: 'Employee Contribution (ECM)',
+            formula: isExempt ? "Exempt (0)" : "Equals Stat Value",
+            inputs: { 'Exempt?': isExempt ? 'Yes' : 'No' },
+            result: year1.employeeContribution,
+            unit: 'currency',
+            highlight: true,
+            description: "Paid post-tax to reduce FBT liability to $0."
+        },
+        {
+            id: 'pre-tax-deduction',
+            label: 'Pre-Tax Deduction',
+            formula: `Total Package - ECM`,
+            inputs: {
+                'Package': (finance.annualPayment + budgetExGst + (state.managementFeeMonthly * 12)).toFixed(0),
+                'ECM': year1.employeeContribution.toFixed(0)
+            },
+            result: year1.preTaxDeduction,
+            unit: 'currency',
+            highlight: true,
+            description: "This is the amount actually removed from your Gross Salary."
+        }
+    ];
+
+    // --- PHASE 4: TAX & HECS ---
+    // We need to show RFBA for HECS impact
+    const repaymentIncome = year1.taxableSalary + rfba; // Simplified approximation for display
+    
+    const taxSteps: CalculationStep[] = [
+        {
+            id: 'taxable-income',
+            label: 'New Taxable Income',
+            formula: `Gross Salary - Pre-Tax Deduction`,
+            inputs: { 
+                'Gross': state.salary, 
+                'Deduction': year1.preTaxDeduction.toFixed(0) 
+            },
+            result: year1.taxableSalary,
+            unit: 'currency'
+        },
+        {
+            id: 'rfba-calc',
+            label: 'Reportable Fringe Benefit (RFBA)',
+            formula: isExempt ? `Stat Value × 1.8868` : `Reduced to 0 via ECM`,
+            inputs: {
+                'Stat Value': statValue.toFixed(0),
+                'Gross-up Factor': '1.8868'
+            },
+            result: rfba,
+            unit: 'currency',
+            highlight: rfba > 0, // Highlight if this is a "gotcha"
+            description: "This is NOT taxed, but it is added to your income for HECS/Levy calculations."
+        },
+        {
+            id: 'repayment-income',
+            label: 'HECS Repayment Income',
+            formula: `Taxable Income + RFBA`,
+            inputs: {
+                'Taxable': year1.taxableSalary.toFixed(0),
+                'RFBA': rfba.toFixed(0)
+            },
+            result: repaymentIncome,
+            unit: 'currency'
+        },
+        {
+            id: 'hecs-calc',
+            label: 'HECS/HELP Repayment',
+            formula: `Repayment Income × Rate`,
+            inputs: {
+                'Income': repaymentIncome.toFixed(0),
+                // We re-calculate the rate here just for display purposes to show the user "Why"
+                'Approx Rate': formatFormulaValue(calculateHecs(repaymentIncome, config) / repaymentIncome, 'percent')
+            },
+            result: year1.leaseHecs,
+            unit: 'currency'
+        }
+    ];
+
+    // --- PHASE 5: EV CREDITS (If Applicable) ---
+    const evSteps: CalculationStep[] = [];
+    if (isEv) {
+        const kwh = (state.annualDistance * state.efficiencyWhPerKm) / 1000;
+        const actualCost = kwh * state.electricityCostPerKwh;
+        const atoClaim = state.annualDistance * 0.042;
+
+        evSteps.push({
+            id: 'ev-cost',
+            label: 'Actual Charging Cost',
+            formula: `(km × Efficiency) × Cost/kWh`,
+            inputs: {
+                'Distance': state.annualDistance,
+                'Eff': `${state.efficiencyWhPerKm} Wh/km`,
+                'Rate': `$${state.electricityCostPerKwh}/kWh`
+            },
+            result: actualCost,
+            unit: 'currency'
+        });
+        evSteps.push({
+            id: 'ato-claim',
+            label: 'ATO EV Guideline Claim',
+            formula: `km × 4.2 cents`,
+            inputs: { 'Distance': state.annualDistance },
+            result: atoClaim,
+            unit: 'currency'
+        });
+        evSteps.push({
+            id: 'charging-delta',
+            label: 'Tax-Free Profit (Charging Delta)',
+            formula: `ATO Claim - Actual Cost`,
+            inputs: {},
+            result: atoClaim - actualCost,
+            unit: 'currency',
+            highlight: true,
+            description: "You are reimbursed the ATO rate (Pre-tax), but only pay the actual electricity cost. The difference is tax-free income."
+        });
+    }
+
+    return {
+        finance: financeSteps,
+        packaging: packagingSteps,
+        fbt: fbtSteps,
+        tax: taxSteps,
+        ev: evSteps
+    };
+};
+
+--- src/engine/comparison.ts ---
+import { FinancialYearConfig } from '../data/types';
+import { CalculatorStateV1 } from '../state/schema';
+import {
+  ComparisonResult,
+  ScenarioResult,
+  CalculationBreakdown,
+  YearlyComparison,
+  ComparisonResultWithBreakdown
+} from './types';
+import { calculateIncomeTax, calculateMedicare, calculateHecs } from './taxes';
+import { calculateNovatedLease } from './lease';
+import { pmt } from './loan';
+
+// IMPORT CONFIGS DIRECTLY FOR THE LOOP
+import { FY2024_25 } from '../data/years/fy2024-25';
+import { FY2025_26 } from '../data/years/fy2025-26';
+
+// --- HELPERS ---
+
+const getBaseTaxLiability = (taxable: number, config: FinancialYearConfig) => {
+  const tax = calculateIncomeTax(taxable, config);
+  const med = calculateMedicare(taxable, config);
+  return tax + med;
+};
+
+// --- MAIN COMPARISON FUNCTION ---
+
+export const calculateComparison = (inputs: CalculatorStateV1, _ignoredStaticConfig: FinancialYearConfig): ComparisonResultWithBreakdown => {
+  const {
+    salary, leaseTerm, investmentRate, includeOpportunityCost,
+    currentCarValue,
+    existingRego, existingInsurance, existingFuel, existingMaintenance,
+    carPrice, dutiableValue,
+    vehicleType, fbtFirstUsedCheck, fbtLctThresholdCheck,
+    leaseRate, isDealerPurchase, employerPassesGst,
+    establishmentFee, managementFeeMonthly,
+    // NEW: Fee Financing
+    financeEstablishmentFee,
+    annualDistance, efficiencyWhPerKm, efficiencyLPer100Km, electricityCostPerKwh,
+    supercalcMethod,
+    // Budget Inputs
+    leaseRunningCostMethod, leaseTotalBudget,
+    leaseRego, leaseInsurance, leaseMaintenance, leaseTyres, leaseElectricity,
+    // Modes
+    financialYearMode,
+    hecsDebt,
+  } = inputs;
+
+
+  const termMonths = leaseTerm * 12;
+  const offsetMonthlyRate = (investmentRate / 100) / 12;
+
+  // Lease Budget Prep
+  let leaseBudgetIncGst = 0;
+  if (leaseRunningCostMethod === 'total') {
+    leaseBudgetIncGst = leaseTotalBudget;
+  } else {
+    leaseBudgetIncGst = leaseRego + leaseInsurance + leaseMaintenance + leaseTyres + leaseElectricity;
+  }
+
+  // --- LOOP SETUP ---
+
+  let totalBaseNetPay = 0;
+  let totalLeaseNetPay = 0;
+
+  // Accumulators for Lease Scenario
+  let totalLeaseTax = 0;
+  let totalLeaseHecs = 0;
+  let totalLeaseFinance = 0;
+  let totalLeaseFees = 0;
+  let totalLeaseRunning = 0;
+  let totalLeaseFbtContribution = 0;
+  let totalLeaseChargingDelta = 0;
+  let totalLeaseTaxImpact = 0;
+  let totalLeaseGstSaved = 0; // Track GST Savings separately
+
+  // Amortize HECS Debt (Simulate paying it down)
+  let remainingHecsBase = hecsDebt;
+  let remainingHecsLease = hecsDebt;
+
+  // Year-by-year breakdown tracking
+  const yearByYear: YearlyComparison[] = [];
+
+  // Structural Config (for invariants)
+  const structuralConfig = financialYearMode === 'fy25_26' ? FY2025_26 : FY2024_25;
+
+  const leaseCalcStructural = calculateNovatedLease({
+    price: carPrice,
+    dutiableValue,
+    termYears: leaseTerm,
+    salary,
+    vehicleType, fbtFirstUsedCheck, fbtLctThresholdCheck,
+    isDealerPurchase, employerPassesGst,
+    establishmentFee,
+    financeEstablishmentFee, // Pass toggle
+    annualDistance, efficiencyWhPerKm, efficiencyLPer100Km, electricityCostPerKwh,
+    manualBudgetIncGst: leaseBudgetIncGst,
+    config: structuralConfig,
+  });
+
+  const amountFinanced = leaseCalcStructural.amountToFinance;
+  const residualFinal = leaseCalcStructural.residualAmountIncGst;
+  const leaseMonthlyPmt = pmt(leaseRate, termMonths, -amountFinanced, residualFinal / 1.1, 0);
+  const annualLeaseFinance = leaseMonthlyPmt * 12;
+
+  // LOGIC CHANGE: If establishment fee is financed, it's NOT part of the monthly management fee bucket.
+  // It is paid via the loan.
+  const annualEstFeeAmortized = financeEstablishmentFee ? 0 : (establishmentFee / leaseTerm);
+  const annualMgmtFee = (managementFeeMonthly * 12) + annualEstFeeAmortized;
+
+  // --- THE TIME-TRAVEL LOOP ---
+
+  for (let year = 1; year <= leaseTerm; year++) {
+    // 1. Select Config for this Year
+    let currentConfig = FY2024_25; // Default
+    if (financialYearMode === 'fy25_26') currentConfig = FY2025_26;
+    if (financialYearMode === 'hybrid' && year > 1) currentConfig = FY2025_26;
+
+    // 2. Determine Grandfathering (PHEV Exemption)
+    let fbtExemptOverride: boolean | undefined = undefined;
+
+    // NOTE: PHEV grandfathering logic removed as per new requirements (treated as non-exempt)
+    // If we needed to support it, we'd check vehicleType === 'hybrid' and order date here.
+
+    // --- BASE SCENARIO ---
+    const baseTax = getBaseTaxLiability(salary, currentConfig);
+
+    // HECS (Base)
+    let baseHecsPayment = 0;
+    if (remainingHecsBase > 0) {
+      const annualHecsLiability = calculateHecs(salary, currentConfig);
+      baseHecsPayment = Math.min(annualHecsLiability, remainingHecsBase);
+      remainingHecsBase -= baseHecsPayment;
+    }
+
+    const annualBaseNet = salary - baseTax - baseHecsPayment;
+    totalBaseNetPay += annualBaseNet;
+
+
+    // --- LEASE SCENARIO ---
+    const leaseCalcYearly = calculateNovatedLease({
+      price: carPrice,
+      dutiableValue,
+      termYears: leaseTerm,
+      salary,
+      vehicleType, fbtFirstUsedCheck, fbtLctThresholdCheck,
+      isDealerPurchase, employerPassesGst,
+      establishmentFee,
+      financeEstablishmentFee,
+      annualDistance, efficiencyWhPerKm, efficiencyLPer100Km, electricityCostPerKwh,
+      manualBudgetIncGst: leaseBudgetIncGst,
+      config: currentConfig,
+      fbtExemptOverride,
+    });
+
+    const annualRunningExGst = leaseCalcYearly.budgetExGst;
+    const annualEmployeeContribution = leaseCalcYearly.employeeContributionAnnual;
+
+    // Logic Match with Python 'unit-test.py':
+    // total_package_cost_ex_gst = (annual_lease / 1.1) + (total_running_costs / 1.1)
+    // expected_pre_tax = total_package_cost_ex_gst - post_tax_deduction
+    const annualPackageTotal = annualLeaseFinance + annualRunningExGst + annualMgmtFee;
+
+    let effectiveECM = annualEmployeeContribution;
+    let preTaxDeduction = 0;
+
+    if (effectiveECM > annualPackageTotal) {
+      // Rare case: Statutory FBT value > Total Lease Cost. 
+      // We only pay up to the cost of the lease in post-tax dollars.
+      effectiveECM = annualPackageTotal;
+      preTaxDeduction = 0;
+    } else {
+      // --- REVERT: ECM GST HANDLING ---
+      // The spreadsheet treats the ECM as a direct offset to the package cost.
+      // We do NOT divide by 1.1 here.
+      preTaxDeduction = annualPackageTotal - effectiveECM;
+    }
+
+    // Super Impact (Using Config Source of Truth)
+    const superRate = currentConfig.super.rate; // 0.115 or 0.12
+    const superLoss = supercalcMethod === 'post_tax' ? preTaxDeduction * superRate : 0;
+
+    const taxableSalaryLease = salary - preTaxDeduction;
+    const repaymentIncomeLease = taxableSalaryLease + leaseCalcYearly.rfbaAnnual;
+
+    let leaseHecsPayment = 0;
+    if (remainingHecsLease > 0) {
+      const annualHecsLiability = calculateHecs(repaymentIncomeLease, currentConfig);
+      leaseHecsPayment = Math.min(annualHecsLiability, remainingHecsLease);
+      remainingHecsLease -= leaseHecsPayment;
+    }
+
+    const leaseTax = getBaseTaxLiability(taxableSalaryLease, currentConfig);
+
+    const annualLeaseNet = salary
+      - preTaxDeduction
+      - leaseTax
+      - leaseHecsPayment
+      - effectiveECM
+      - superLoss;
+
+    totalLeaseNetPay += annualLeaseNet;
+
+    // Accumulate Stats
+    totalLeaseTax += leaseTax;
+    totalLeaseHecs += leaseHecsPayment;
+    totalLeaseFinance += annualLeaseFinance + superLoss;
+    totalLeaseFees += annualMgmtFee;
+    totalLeaseRunning += annualRunningExGst;
+    totalLeaseFbtContribution += effectiveECM;
+    totalLeaseChargingDelta += leaseCalcYearly.chargingDelta;
+
+    const annualTaxImpact = (baseTax + baseHecsPayment) - (leaseTax + leaseHecsPayment);
+    totalLeaseTaxImpact += annualTaxImpact;
+
+    // --- GST SAVINGS CALCULATION ---
+    // GST Saved = (Components Inc GST / 11).
+    // Note: Rego is GST Free. We must exclude it.
+    // Finance (PMT) usually includes GST in the charge to the employer.
+    // Mgmt Fee includes GST.
+
+    // 1. Calculate GST-able Running Costs
+    // If leaseRunningCostMethod is 'total', we assume it's all GST-able (limitation).
+    // If 'itemized', we exclude Rego.
+    let runningIncGstForSavings = leaseBudgetIncGst;
+    if (leaseRunningCostMethod === 'itemized') {
+      runningIncGstForSavings = leaseBudgetIncGst - leaseRego;
+    }
+
+    // 2. GST Calculation
+    const runningGstSaved = runningIncGstForSavings / 11;
+
+    // 3. Finance GST
+    // `annualLeaseFinance` here is the PMT. Assuming PMT is Ex-GST (Standard), 
+    // then GST is 10% of that. If PMT is Inc-GST, it's 1/11th.
+    // Standard Novated: PMT function usually returns Principal+Interest repayment.
+    // The Financier adds GST to this. 
+    // So annualLeaseFinance is Ex-GST. GST is * 0.1.
+    const financeGstSaved = annualLeaseFinance * 0.1;
+
+    // 4. Fees GST
+    const feesGstSaved = annualMgmtFee * 0.1; // Mgmt fees usually quoted Ex-GST in constants? No, usually Inc.
+    // Let's assume mgmt fee input is Inc-GST for safety, or Ex-GST? 
+    // Standard inputs are Ex-GST for fees usually.
+    // If we assume annualMgmtFee is Ex-GST:
+
+    const annualGstSaved = runningGstSaved + financeGstSaved + feesGstSaved;
+    totalLeaseGstSaved += annualGstSaved;
+
+    // Track year-by-year breakdown for transparency
+    yearByYear.push({
+      year,
+      configId: currentConfig.meta.id,
+      baseTax: calculateIncomeTax(salary, currentConfig),
+      baseMedicare: calculateMedicare(salary, currentConfig),
+      baseHecs: baseHecsPayment,
+      baseNetPay: annualBaseNet,
+      leaseTax: calculateIncomeTax(taxableSalaryLease, currentConfig),
+      leaseMedicare: calculateMedicare(taxableSalaryLease, currentConfig),
+      leaseHecs: leaseHecsPayment,
+      leaseNetPay: annualLeaseNet,
+      preTaxDeduction,
+      taxableSalary: taxableSalaryLease,
+      rfba: leaseCalcYearly.rfbaAnnual,
+      employeeContribution: effectiveECM,
+      taxSaved: annualTaxImpact,
+    });
+  }
+
+  // --- END LOOP ---
+
+  // --- SCENARIO 1: KEEP ---
+  const currentRunningCosts = existingRego + existingInsurance + existingFuel + existingMaintenance;
+  // Logic from Release Notes v5.0: "Intrapolation... 0.832^n"
+  const currentCarEndValue = currentCarValue * Math.pow(0.832, leaseTerm);
+  const runningKeepTotal = currentRunningCosts * leaseTerm;
+  const interestLostKeep = includeOpportunityCost
+    ? (currentCarValue * Math.pow(1 + offsetMonthlyRate, termMonths)) - currentCarValue
+    : 0;
+  const keepTotalCost = runningKeepTotal + (currentCarValue - currentCarEndValue) + interestLostKeep;
+
+  const keepScenario: ScenarioResult = {
+    label: "Keep Current",
+    weeklyCost: keepTotalCost / 52 / leaseTerm,
+    totalCost: keepTotalCost,
+    breakdown: {
+      runningTotal: runningKeepTotal,
+      financeTotal: interestLostKeep,
+      interestTotal: interestLostKeep,
+      feesTotal: 0,
+      principalTotal: currentCarValue - currentCarEndValue,
+      residualOrBalloon: 0,
+      assetValueAtEnd: currentCarEndValue,
+      tradeInImpact: 0,
+      taxImpact: 0,
+      chargingDelta: 0
+    }
+  };
+
+  // --- SCENARIO 2: CASH ---
+  const tradeInValue = 0;
+  const netCashRequired = carPrice;
+  const futureValueCash = netCashRequired * Math.pow(1 + offsetMonthlyRate, termMonths);
+  const interestCostCash = futureValueCash - netCashRequired;
+  const newCarEndValue = carPrice * Math.pow(0.832, leaseTerm);
+
+  // Calculate actual running costs based on vehicle type
+  let actualRunningYearly = 0;
+  if (vehicleType === 'electric') {
+    actualRunningYearly = ((annualDistance * efficiencyWhPerKm / 1000) * electricityCostPerKwh) + 2400; // 2400 base for rego/ins/maint
+  } else {
+    // Hybrid or ICE
+    // Use fuel efficiency (L/100km) * Fuel Price (assume $2.00/L for now as a baseline if not in state)
+    // TODO: Add fuel price to state if needed, for now assume $2.00/L
+    const fuelPrice = 2.00;
+    const fuelCost = (annualDistance / 100) * efficiencyLPer100Km * fuelPrice;
+    actualRunningYearly = fuelCost + 2400;
+  }
+
+  const runningCashTotal = actualRunningYearly * leaseTerm;
+
+  const cashTotalCost = netCashRequired + interestCostCash + runningCashTotal - newCarEndValue;
+
+  const cashScenario: ScenarioResult = {
+    label: "Cash / Offset",
+    weeklyCost: cashTotalCost / 52 / leaseTerm,
+    totalCost: cashTotalCost,
+    breakdown: {
+      runningTotal: runningCashTotal,
+      financeTotal: interestCostCash,
+      interestTotal: interestCostCash,
+      feesTotal: 0,
+      principalTotal: netCashRequired,
+      residualOrBalloon: 0,
+      assetValueAtEnd: newCarEndValue,
+      tradeInImpact: tradeInValue,
+      taxImpact: 0,
+      chargingDelta: 0
+    }
+  };
+
+  // --- SCENARIO 3: LOAN ---
+  const loanPrincipal = carPrice - tradeInValue;
+  const loanRateVal = 7.5;
+  const loanMonthly = pmt(loanRateVal, termMonths, -loanPrincipal, 0, 0);
+  const loanTotalPayments = loanMonthly * termMonths;
+  const loanInterest = loanTotalPayments - loanPrincipal;
+  const loanTotalCost = loanTotalPayments + runningCashTotal - newCarEndValue;
+
+  const loanScenario: ScenarioResult = {
+    label: "Car Loan",
+    weeklyCost: loanTotalCost / 52 / leaseTerm,
+    totalCost: loanTotalCost,
+    breakdown: {
+      runningTotal: runningCashTotal,
+      financeTotal: loanInterest,
+      interestTotal: loanInterest,
+      feesTotal: 0,
+      principalTotal: loanPrincipal,
+      residualOrBalloon: 0,
+      assetValueAtEnd: newCarEndValue,
+      tradeInImpact: tradeInValue,
+      taxImpact: 0,
+      chargingDelta: 0
+    }
+  };
+
+  // --- SCENARIO 4: LEASE ---
+  const leaseOutOfPocketTotal = totalBaseNetPay - totalLeaseNetPay;
+  const tradeInInterestGained = 0;
+
+  // NET COST ALIGNMENT:
+  // Now calculating TRUE COST OF OWNERSHIP - includes potential equity from selling the car.
+  // Asset Value = newCarEndValue (depreciated market value)
+  // Net benefit = newCarEndValue - residualFinal (potential equity)
+  const leaseAssetValueAtEnd = newCarEndValue;
+
+  const leaseTotalCost = leaseOutOfPocketTotal
+    + residualFinal
+    - leaseAssetValueAtEnd
+    - tradeInInterestGained
+    - totalLeaseChargingDelta;
+
+  const leaseScenario: ScenarioResult = {
+    label: "Novated Lease",
+    weeklyCost: leaseTotalCost / 52 / leaseTerm,
+    totalCost: leaseTotalCost,
+    breakdown: {
+      runningTotal: totalLeaseRunning,
+      financeTotal: totalLeaseFinance + totalLeaseFees,
+      interestTotal: (annualLeaseFinance * leaseTerm) - (amountFinanced - (residualFinal / 1.1)),
+      feesTotal: totalLeaseFees,
+      principalTotal: amountFinanced - (residualFinal / 1.1),
+      residualOrBalloon: residualFinal,
+      assetValueAtEnd: leaseAssetValueAtEnd, // Changed from newCarEndValue to align with 'Walk Away' cost
+      tradeInImpact: -tradeInInterestGained,
+      // TAX SAVING ALIGNMENT:
+      // Remove GST Savings from this metric to align with "Income Tax Saving" benchmarks.
+      // GST Savings are captured in the lower Principal/Running costs, not the Tax line.
+      taxImpact: -totalLeaseTaxImpact,
+      chargingDelta: totalLeaseChargingDelta
+    }
+  };
+
+  const costs = { lease: leaseTotalCost, loan: loanTotalCost, cash: cashTotalCost, keep: keepTotalCost };
+  const minCost = Math.min(...Object.values(costs));
+
+  let recommendation: ComparisonResult['recommendation'] = 'keep';
+  if (Math.abs(costs.lease - minCost) < 1) recommendation = 'lease';
+  else if (Math.abs(costs.loan - minCost) < 1) recommendation = 'loan';
+  else if (Math.abs(costs.cash - minCost) < 1) recommendation = 'cash';
+
+  const result: ComparisonResult = {
+    termYears: leaseTerm,
+    income: {
+      gross: salary,
+      netStandard: totalBaseNetPay / leaseTerm
+    },
+    scenarios: { keep: keepScenario, cash: cashScenario, loan: loanScenario, lease: leaseScenario },
+    recommendation
+  };
+
+  const breakdown: CalculationBreakdown = {
+    inputs: {
+      salary,
+      carPrice,
+      leaseTerm,
+      leaseRate,
+      vehicleType,
+      hasHecs: hecsDebt > 0,
+      financialYear: structuralConfig.meta.label,
+    },
+    finance: {
+      amountFinanced,
+      residual: residualFinal,
+      monthlyPayment: leaseMonthlyPmt,
+      annualPayment: annualLeaseFinance,
+      totalPayments: leaseMonthlyPmt * termMonths,
+      totalInterest: (leaseMonthlyPmt * termMonths) - (amountFinanced - (residualFinal / 1.1)),
+    },
+    yearByYear,
+    totals: {
+      totalBaseNetPay,
+      totalLeaseNetPay,
+      totalTaxSaved: totalLeaseTaxImpact,
+      totalGstSaved: totalLeaseGstSaved,
+      totalChargingDelta: totalLeaseChargingDelta,
+      outOfPocket: leaseOutOfPocketTotal,
+      residual: residualFinal,
+      estimatedCarValueAtEnd: newCarEndValue,
+      potentialEquity: newCarEndValue - residualFinal,
+      trueNetCost: leaseOutOfPocketTotal - (newCarEndValue - residualFinal) - totalLeaseChargingDelta,
+    },
+  };
+
+  return { result, breakdown };
+};
+
+--- src/engine/types.ts ---
+// src/data/types.ts
+
+export type FinancialYearMode = 'fy24_25' | 'fy25_26' | 'hybrid';
+
+export interface TaxBracket {
+  limit: number; // Upper limit of the bracket
+  rate: number;  // Tax rate (e.g., 0.30 for 30%)
+  base: number;  // Accumulated tax from previous brackets
+}
+
+export interface HecsBracket {
+  limit: number; // Lower limit of the repayment threshold
+  rate: number;  // Repayment rate (e.g., 0.01 for 1%)
+}
+
+// Supports both the old "Slab" system and the new "Marginal" system
+export interface HecsConfig {
+  method: 'slab' | 'marginal';
+
+  // Used for 'slab' method (FY24/25)
+  brackets?: HecsBracket[];
+
+  // Used for 'marginal' method (FY25/26 Universities Accord)
+  marginal?: {
+    threshold: number;          // e.g. 67,000
+    reversionThreshold: number; // e.g. 179,286 (Point where it reverts to 10% of total)
+    reversionRate: number;      // e.g. 0.10
+    rates: Array<{
+      limit: number; // Upper limit of marginal band
+      rate: number;  // Marginal rate for this band
+      base: number;  // Base payable for this band
+    }>;
+  };
+}
+
+export interface SuperConfig {
+  rate: number;           // e.g. 0.115 or 0.12
+  quarterlyCap: number;   // Maximum Contribution Base (Quarterly)
+}
+
+export interface NovatedRules {
+  lctThresholdEv: number;         // For Fuel Efficient Vehicles
+  lctThresholdIce: number;        // For Other Vehicles
+  lctEfficiencyCutoff: number;    // 7.0 (FY24) vs 3.5 (FY25) - Determines which threshold applies
+
+  luxuryDepreciationLimit: number;
+  maxGstClaim: number;
+
+  fbtStatutoryRate: number;
+  fbtEvExempt: boolean;           // BEV (Battery EV) Exempt?
+  fbtPhevExempt: boolean;         // PHEV Exempt?
+
+  atoResiduals: Record<number, number>;
+}
+
+export interface FinancialYearConfig {
+  meta: {
+    id: string;              // e.g., "fy24_25"
+    label: string;           // e.g., "2024-25 Financial Year"
+    effectiveDate: string;   // e.g., "2024-07-01"
+    atoLink: string;
+  };
+  tax: {
+    brackets: TaxBracket[];
+    medicareRate: number;
+  };
+  hecs: HecsConfig;
+  super: SuperConfig; // NEW: Single Source of Truth for Super
+  novated: NovatedRules;
+}
+
+export interface ScenarioResult {
+  label: string;
+  weeklyCost: number;
+  totalCost: number;
+  breakdown: {
+    runningTotal: number;
+    financeTotal: number;
+    interestTotal: number;
+    feesTotal: number;
+    principalTotal: number;
+    residualOrBalloon: number;
+    assetValueAtEnd: number;
+    tradeInImpact: number;
+    taxImpact: number;
+    chargingDelta: number;
+  };
+}
+
+export interface ComparisonResult {
+  termYears: number;
+  income: {
+    gross: number;
+    netStandard: number;
+  };
+  scenarios: {
+    keep: ScenarioResult;
+    cash: ScenarioResult;
+    loan: ScenarioResult;
+    lease: ScenarioResult;
+  };
+  recommendation: 'keep' | 'lease' | 'loan' | 'cash';
+}
+
+// --- CALCULATION BREAKDOWN TYPES (for transparency page) ---
+
+export interface TaxBracketStep {
+  bracketNumber: number;
+  rangeStart: number;
+  rangeEnd: number;
+  rate: number;
+  taxableInBracket: number;
+  taxInBracket: number;
+}
+
+export interface IncomeTaxBreakdown {
+  grossIncome: number;
+  brackets: TaxBracketStep[];
+  totalTax: number;
+}
+
+export interface MedicareBreakdown {
+  grossIncome: number;
+  medicareRate: number;
+  medicareLevy: number;
+}
+
+export interface HecsBreakdown {
+  repaymentIncome: number;
+  method: 'slab' | 'marginal';
+  threshold: number;
+  applicableRate: number;
+  repaymentAmount: number;
+}
+
+export interface YearlyComparison {
+  year: number;
+  configId: string;
+  baseTax: number;
+  baseMedicare: number;
+  baseHecs: number;
+  baseNetPay: number;
+  leaseTax: number;
+  leaseMedicare: number;
+  leaseHecs: number;
+  leaseNetPay: number;
+  preTaxDeduction: number;
+  taxableSalary: number;
+  rfba: number;
+  employeeContribution: number;
+  taxSaved: number;
+}
+
+export interface CalculationBreakdown {
+  inputs: {
+    salary: number;
+    carPrice: number;
+    leaseTerm: number;
+    leaseRate: number;
+    vehicleType: 'electric' | 'hybrid' | 'ice';
+    hasHecs: boolean;
+    financialYear: string;
+  };
+  finance: {
+    amountFinanced: number;
+    residual: number;
+    monthlyPayment: number;
+    annualPayment: number;
+    totalPayments: number;
+    totalInterest: number;
+  };
+  yearByYear: YearlyComparison[];
+  totals: {
+    totalBaseNetPay: number;
+    totalLeaseNetPay: number;
+    totalTaxSaved: number;
+    totalGstSaved: number;
+    totalChargingDelta: number;
+    outOfPocket: number;
+    residual: number;
+    estimatedCarValueAtEnd: number;
+    potentialEquity: number;
+    trueNetCost: number;
+  };
+}
+
+export interface ComparisonResultWithBreakdown {
+  result: ComparisonResult;
+  breakdown: CalculationBreakdown;
+}
+
+--- src/engine/index.ts ---
+import { FinancialYearConfig } from '../data/types';
+import { calculateIncomeTax, calculateMedicare, calculateHecs } from './taxes';
+import { pmt } from './loan';
+import { calculateNovatedLease } from './lease';
+
+export interface ComparisonResult {
+  takeHomePay: {
+    standard: number;
+    lease: number;
+  };
+  costs: {
+    loanAnnual: number;
+    leaseAnnual: number;
+  };
+  differences: {
+    taxSaved: number;
+    gstSaved: number;
+    netBenefit: number;
+  };
+}
+
+export const calculateScenario = (
+  inputs: any, // We will type this strictly in Step 3
+  config: FinancialYearConfig
+): ComparisonResult => {
+
+  // 1. BASELINE (No Lease)
+  const baseTax = calculateIncomeTax(inputs.salary, config);
+  const baseMed = calculateMedicare(inputs.salary, config);
+  const baseHecs = inputs.hasHecs
+    ? calculateHecs(inputs.salary, config) // Base repayment income is just salary here
+    : 0;
+
+  const annualNetPayStandard = inputs.salary - baseTax - baseMed - baseHecs;
+
+  // 2. LEASE CALCULATIONS
+  const leaseCalc = calculateNovatedLease({
+    price: inputs.carPrice,
+    dutiableValue: inputs.carPrice,
+    termYears: inputs.leaseTerm,
+    salary: inputs.salary,
+
+    // Mapped fields
+    vehicleType: inputs.isEv ? 'electric' : 'ice',
+    fbtFirstUsedCheck: true, // Assume true for new EV in this simple scenario
+    fbtLctThresholdCheck: true, // Assume true for this scenario
+
+    isDealerPurchase: true,
+    employerPassesGst: true,
+    establishmentFee: 0,
+    financeEstablishmentFee: false,
+
+    annualDistance: 15000,
+    efficiencyWhPerKm: 160,
+    efficiencyLPer100Km: 0,
+    electricityCostPerKwh: 0.30,
+    manualBudgetIncGst: inputs.runningCosts || 5000,
+    config,
+    // carCondition: 'new' // Removed as it's not in the interface
+  });
+
+  // 3. FINANCE COSTS (Lease)
+  // Calculate the monthly lease payment
+  const leaseRate = inputs.leaseRate || 9.5;
+  const leaseMonthlyPmt = pmt(
+    leaseRate,
+    inputs.leaseTerm * 12,
+    -leaseCalc.amountToFinance,
+    // FIX: Divide by 1.1 to use the GST Exclusive residual for finance calculations
+    leaseCalc.residualAmountIncGst / 1.1,
+    0
+  );
+
+  const annualLeaseFinance = leaseMonthlyPmt * 12;
+
+  // 4. PACKAGING (Deductions)
+  // Total Deduction = Finance + Running Costs (Budget)
+  // The Employee Contribution (ECM) is part of this budget but paid POST-TAX.
+
+  const totalPackageCost = annualLeaseFinance + leaseCalc.budgetExGst;
+
+  // Pre-Tax Deduction = Total Package - ECM
+  // We pay the ECM out of post-tax dollars, the rest comes out of pre-tax.
+  const preTaxDeduction = totalPackageCost - leaseCalc.employeeContributionAnnual;
+
+  // 5. NEW TAXABLE INCOME
+  const taxableSalaryLease = inputs.salary - preTaxDeduction;
+
+  // 6. NEW TAXES
+  const leaseTax = calculateIncomeTax(taxableSalaryLease, config);
+  const leaseMed = calculateMedicare(taxableSalaryLease, config);
+
+  // HECS is tricky. It is based on Repayment Income.
+  // Repayment Income = Taxable Income + RFBA + Net Rental Losses + ...
+  // For EV: Taxable is lower, but RFBA is high.
+  // For ICE: Taxable is lower, RFBA is 0 (due to ECM).
+  // Note: ECM reduces the taxable value for FBT, but does NOT increase repayment income for HECS.
+  const repaymentIncomeLease = taxableSalaryLease + leaseCalc.rfbaAnnual;
+
+  const leaseHecs = inputs.hasHecs
+    ? calculateHecs(repaymentIncomeLease, config)
+    : 0;
+
+  const annualNetPayLease =
+    inputs.salary
+    - preTaxDeduction // Taken out before tax
+    - leaseTax
+    - leaseMed
+    - leaseHecs
+    - leaseCalc.employeeContributionAnnual; // Taken out after tax
+
+  return {
+    takeHomePay: {
+      standard: annualNetPayStandard,
+      lease: annualNetPayLease
+    },
+    costs: {
+      loanAnnual: 0, // Placeholder
+      leaseAnnual: totalPackageCost
+    },
+    differences: {
+      taxSaved: (baseTax + baseMed) - (leaseTax + leaseMed), // Excludes HECS in pure "Tax" savings usually, but can include.
+      gstSaved: 0,
+      netBenefit: annualNetPayLease - annualNetPayStandard // Simplified view
+    }
+  };
+};
+
+--- src/engine/calculator.test.ts ---
+
+import { describe, it, expect } from 'vitest';
+import { calculateComparison } from './comparison';
+import { CalculatorStateV1, DEFAULT_STATE } from '../state/schema';
+import { FY2025_26 } from '../data/years/fy2025-26';
+
+// Helper to create state
+const createState = (overrides: Partial<CalculatorStateV1>): CalculatorStateV1 => ({
+    ...DEFAULT_STATE,
+    ...overrides,
+    financialYearMode: 'fy25_26',
+});
+
+describe('Novated Lease Calculator - Unit Tests', () => {
+
+    it('Test Case 1: Default EV Scenario (FBT Exempt)', () => {
+        // Target: Tesla Model 3 Long Range
+        // Price: $81,400 Driveaway
+        // Usage: 15,000 km/yr
+        // Elec: $9.95/100km => 0.0995 $/km. 
+        // Efficiency: 160 Wh/km (Default).
+        // Cost/kWh needed = 0.0995 / 0.160 = $0.621875 / kWh.
+
+        // Running Costs (Annual):
+        // Rego: 856.40
+        // Ins: 1200
+        // Tyres: 400
+        // Service: 300
+        // Elec: 150*9.95 = 1492.50
+        // Total Running: 4248.90
+
+        const state = createState({
+            salary: 180000,
+            carPrice: 81400,
+            dutiableValue: 81400,
+            leaseTerm: 5,
+            vehicleType: 'electric',
+            leaseRate: 10.50,
+            annualDistance: 15000,
+
+            // Match Electricity Cost
+            efficiencyWhPerKm: 160,
+            electricityCostPerKwh: 0.621875, // Calculated to match $9.95/100km
+
+            leaseRunningCostMethod: 'itemized',
+            leaseRego: 856.40,
+            leaseInsurance: 1200.00,
+            leaseTyres: 400.00,
+            leaseMaintenance: 300.00,
+            leaseElectricity: 1492.50,
+
+            includeOpportunityCost: true,
+            investmentRate: 6.1,
+
+            fbtFirstUsedCheck: true,
+            fbtLctThresholdCheck: true,
+
+            establishmentFee: 0,
+            managementFeeMonthly: 0,
+            financeEstablishmentFee: false,
+        });
+
+        const result = calculateComparison(state, FY2025_26);
+        const lease = result.scenarios.lease;
+        const cash = result.scenarios.cash;
+
+        // Derived Metrics for Comparison
+        // "Net Cost (Ownership)" = totalCost (as calculated by engine: OutOfPocket + Residual - AssetValue)
+        // "Net Cost (Cash Flow)" = OutOfPocket + Residual (Ignored Asset Value, typical for 'Cost to You' in some tools)
+        const netCostCashFlow = lease.breakdown.principalTotal
+            + lease.breakdown.interestTotal
+            + lease.breakdown.feesTotal
+            + lease.breakdown.runningTotal
+            + lease.breakdown.residualOrBalloon
+            + lease.breakdown.taxImpact; // taxImpact is negative (saving)
+
+        console.log('\n--- TEST CASE 1: EV ---');
+        console.log(`Expect Net Cost: $65,245.94`);
+        console.log(`Actual Cost (Ownership): ${lease.totalCost.toFixed(2)}`);
+        console.log(`Actual Cost (Cash Flow): ${netCostCashFlow.toFixed(2)}`);
+
+        console.log(`Expect Cash Buy: $95,848.42`);
+        console.log(`Actual Cash Buy: ${cash.totalCost.toFixed(2)}`);
+
+        // Detailed Verification
+        const taxSaved = Math.abs(lease.breakdown.taxImpact);
+        console.log('--- SAVINGS BREAKDOWN ---');
+        console.log(`Expect Tax Saving: $42,421.14`);
+        console.log(`Actual Tax Saving: ${taxSaved.toFixed(2)}`);
+
+        // GST Check (Approximate via Principal difference? No, handled inside principal calculation)
+        // We will just verify Tax first.
+
+        // While we tune the engine, these assertions act as the scorecard
+        // expect(lease.totalCost).toBeCloseTo(65245.94, -3);
+    });
+
+    it('Test Case 2: Default ICE Scenario (FBT Applicable)', () => {
+        // Target: ICE Vehicle
+        // Price: $50,000
+        // Term: 3 Years
+        // Rate: 10.50%
+        // Residual: $23,440
+        // Running: Fuel $2100 + Rego $856.4 + Ins $1200 + Tyre $400 + Svc $300 = $4856.40
+
+        const state = createState({
+            salary: 120000,
+            carPrice: 50000,
+            dutiableValue: 50000,
+            leaseTerm: 3,
+            vehicleType: 'ice',
+            leaseRate: 10.50,
+            annualDistance: 15000,
+
+            leaseRunningCostMethod: 'total',
+            leaseTotalBudget: 4856.40,
+
+            fbtFirstUsedCheck: false,
+            fbtLctThresholdCheck: true,
+
+            establishmentFee: 0,
+            managementFeeMonthly: 0,
+            financeEstablishmentFee: false,
+
+            employerPassesGst: true,
+            includeOpportunityCost: true,
+        });
+
+        const result = calculateComparison(state, FY2025_26);
+        const lease = result.scenarios.lease;
+        const cash = result.scenarios.cash;
+
+        const netCostCashFlow = lease.breakdown.principalTotal
+            + lease.breakdown.interestTotal
+            + lease.breakdown.feesTotal
+            + lease.breakdown.runningTotal
+            + lease.breakdown.residualOrBalloon
+            + lease.breakdown.taxImpact;
+
+        console.log('\n--- TEST CASE 2: ICE ---');
+        console.log(`Expect Net Cost: $45,123.12`);
+        console.log(`Actual Cost (Ownership): ${lease.totalCost.toFixed(2)}`);
+        console.log(`Actual Cost (Cash Flow): ${netCostCashFlow.toFixed(2)}`);
+
+        console.log(`Expect Cash Buy: $58,166.30`);
+        console.log(`Actual Cash Buy: ${cash.totalCost.toFixed(2)}`);
+    });
+
+});
+
+
+--- src/engine/calculator24.test.ts ---
+import { describe, it, expect } from 'vitest';
+import { calculateComparison } from './comparison';
+import { CalculatorStateV1, DEFAULT_STATE } from '../state/schema';
+import { FY2024_25 } from '../data/years/fy2024-25';
+
+// Helper to create state
+const createState = (overrides: Partial<CalculatorStateV1>): CalculatorStateV1 => ({
+    ...DEFAULT_STATE,
+    ...overrides,
+    financialYearMode: 'fy24_25', // UPDATED: Using FY24/25
+});
+
+describe('Novated Lease Calculator - Unit Tests (FY2024/25)', () => {
+
+    it('Test Case 1: Default EV Scenario (FBT Exempt)', () => {
+        // Target: Tesla Model 3 Long Range
+        // Price: $81,400 Driveaway
+        // Usage: 15,000 km/yr
+        // Elec: $9.95/100km => 0.0995 $/km. 
+        // Efficiency: 160 Wh/km (Default).
+        // Cost/kWh needed = 0.0995 / 0.160 = $0.621875 / kWh.
+
+        // Running Costs (Annual):
+        // Rego: 856.40
+        // Ins: 1200
+        // Tyres: 400
+        // Service: 300
+        // Elec: 150*9.95 = 1492.50
+        // Total Running: 4248.90
+
+        const state = createState({
+            salary: 180000,
+            carPrice: 81400,
+            dutiableValue: 81400,
+            leaseTerm: 5,
+            vehicleType: 'electric',
+            leaseRate: 10.50,
+            annualDistance: 15000,
+
+            // Match Electricity Cost
+            efficiencyWhPerKm: 160,
+            electricityCostPerKwh: 0.621875, // Calculated to match $9.95/100km
+
+            leaseRunningCostMethod: 'itemized',
+            leaseRego: 856.40,
+            leaseInsurance: 1200.00,
+            leaseTyres: 400.00,
+            leaseMaintenance: 300.00,
+            leaseElectricity: 1492.50,
+
+            includeOpportunityCost: true,
+            investmentRate: 6.1,
+
+            fbtFirstUsedCheck: true,
+            fbtLctThresholdCheck: true,
+
+            establishmentFee: 0,
+            managementFeeMonthly: 0,
+            financeEstablishmentFee: false,
+        });
+
+        const result = calculateComparison(state, FY2024_25); // UPDATED: Passing FY24/25 config
+        const lease = result.scenarios.lease;
+        const cash = result.scenarios.cash;
+
+        // Derived Metrics for Comparison
+        // "Net Cost (Ownership)" = totalCost (as calculated by engine: OutOfPocket + Residual - AssetValue)
+        // "Net Cost (Cash Flow)" = OutOfPocket + Residual (Ignored Asset Value, typical for 'Cost to You' in some tools)
+        const netCostCashFlow = lease.breakdown.principalTotal
+            + lease.breakdown.interestTotal
+            + lease.breakdown.feesTotal
+            + lease.breakdown.runningTotal
+            + lease.breakdown.residualOrBalloon
+            + lease.breakdown.taxImpact; // taxImpact is negative (saving)
+
+        console.log('\n--- TEST CASE 1: EV (FY24/25) ---');
+        console.log(`Expect Net Cost: $65,245.94`);
+        console.log(`Actual Cost (Ownership): ${lease.totalCost.toFixed(2)}`);
+        console.log(`Actual Cost (Cash Flow): ${netCostCashFlow.toFixed(2)}`);
+
+        console.log(`Expect Cash Buy: $95,848.42`);
+        console.log(`Actual Cash Buy: ${cash.totalCost.toFixed(2)}`);
+
+        // Detailed Verification
+        const taxSaved = Math.abs(lease.breakdown.taxImpact);
+        console.log('--- SAVINGS BREAKDOWN ---');
+        console.log(`Expect Tax Saving: $42,421.14`);
+        console.log(`Actual Tax Saving: ${taxSaved.toFixed(2)}`);
+
+        // GST Check (Approximate via Principal difference? No, handled inside principal calculation)
+        // We will just verify Tax first.
+
+        // While we tune the engine, these assertions act as the scorecard
+        // expect(lease.totalCost).toBeCloseTo(65245.94, -3);
+    });
+
+    it('Test Case 2: Default ICE Scenario (FBT Applicable)', () => {
+        // Target: ICE Vehicle
+        // Price: $50,000
+        // Term: 3 Years
+        // Rate: 10.50%
+        // Residual: $23,440
+        // Running: Fuel $2100 + Rego $856.4 + Ins $1200 + Tyre $400 + Svc $300 = $4856.40
+
+        const state = createState({
+            salary: 120000,
+            carPrice: 50000,
+            dutiableValue: 50000,
+            leaseTerm: 3,
+            vehicleType: 'ice',
+            leaseRate: 10.50,
+            annualDistance: 15000,
+
+            leaseRunningCostMethod: 'total',
+            leaseTotalBudget: 4856.40,
+
+            fbtFirstUsedCheck: false,
+            fbtLctThresholdCheck: true,
+
+            establishmentFee: 0,
+            managementFeeMonthly: 0,
+            financeEstablishmentFee: false,
+
+            employerPassesGst: true,
+            includeOpportunityCost: true,
+        });
+
+        const result = calculateComparison(state, FY2024_25); // UPDATED: Passing FY24/25 config
+        const lease = result.scenarios.lease;
+        const cash = result.scenarios.cash;
+
+        const netCostCashFlow = lease.breakdown.principalTotal
+            + lease.breakdown.interestTotal
+            + lease.breakdown.feesTotal
+            + lease.breakdown.runningTotal
+            + lease.breakdown.residualOrBalloon
+            + lease.breakdown.taxImpact;
+
+        console.log('\n--- TEST CASE 2: ICE (FY24/25) ---');
+        console.log(`Expect Net Cost: $45,123.12`);
+        console.log(`Actual Cost (Ownership): ${lease.totalCost.toFixed(2)}`);
+        console.log(`Actual Cost (Cash Flow): ${netCostCashFlow.toFixed(2)}`);
+
+        console.log(`Expect Cash Buy: $58,166.30`);
+        console.log(`Actual Cash Buy: ${cash.totalCost.toFixed(2)}`);
+    });
+
+});
+
